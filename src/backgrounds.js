@@ -1,0 +1,246 @@
+export const BACKGROUND_CATEGORIES = [
+  'Classic',
+  'Nature',
+  'Minimal',
+  'Dark',
+  'Architecture',
+  'Space'
+];
+
+export const BACKGROUNDS = [
+  // Classic (100% offline CSS gradients / radial stages)
+  {
+    id: 'classic-safari',
+    name: 'Safari Classic Stage',
+    category: 'Classic',
+    type: 'css',
+    value: 'radial-gradient(ellipse 90% 65% at 50% 42%, #2c3138 0%, #121519 62%, #08090b 100%)',
+    previewStyle: 'radial-gradient(ellipse at 50% 40%, #3a404a 0%, #121519 75%, #07080a 100%)',
+    fallbackColor: '#0c0e12',
+    isDark: true
+  },
+  {
+    id: 'midnight-obsidian',
+    name: 'Midnight Obsidian',
+    category: 'Classic',
+    type: 'css',
+    value: 'linear-gradient(155deg, #0d1117 0%, #161b26 48%, #090b10 100%)',
+    previewStyle: 'linear-gradient(155deg, #0d1117 0%, #1c2434 50%, #090b10 100%)',
+    fallbackColor: '#0d1117',
+    isDark: true
+  },
+  {
+    id: 'sonoma-dusk',
+    name: 'Sonoma Dusk',
+    category: 'Classic',
+    type: 'css',
+    value: 'radial-gradient(circle at 20% 20%, #3b2d54 0%, transparent 55%), radial-gradient(circle at 82% 75%, #19425a 0%, transparent 55%), linear-gradient(160deg, #121324 0%, #0c1824 100%)',
+    previewStyle: 'linear-gradient(135deg, #3b2d54 0%, #19425a 60%, #0c1824 100%)',
+    fallbackColor: '#121324',
+    isDark: true
+  },
+  {
+    id: 'monterey-aurora',
+    name: 'Monterey Aurora',
+    category: 'Classic',
+    type: 'css',
+    value: 'radial-gradient(ellipse at 70% 20%, rgba(72, 149, 239, 0.35) 0%, transparent 52%), radial-gradient(ellipse at 25% 80%, rgba(114, 9, 183, 0.32) 0%, transparent 52%), linear-gradient(170deg, #0b1020 0%, #111b33 100%)',
+    previewStyle: 'linear-gradient(135deg, #1b2d5e 0%, #4895ef 52%, #7209b7 100%)',
+    fallbackColor: '#0b1020',
+    isDark: true
+  },
+  {
+    id: 'deep-slate',
+    name: 'Deep Slate Linen',
+    category: 'Classic',
+    type: 'css',
+    value: 'radial-gradient(circle at 50% 25%, #2b3440 0%, #171c23 70%, #0f1318 100%)',
+    previewStyle: 'radial-gradient(circle at 50% 30%, #323c4a 0%, #141920 100%)',
+    fallbackColor: '#171c23',
+    isDark: true
+  },
+  {
+    id: 'warm-carbon',
+    name: 'Warm Graphite',
+    category: 'Classic',
+    type: 'css',
+    value: 'linear-gradient(160deg, #1f1d1b 0%, #2a2623 45%, #121110 100%)',
+    previewStyle: 'linear-gradient(160deg, #2c2825 0%, #181614 100%)',
+    fallbackColor: '#1a1816',
+    isDark: true
+  },
+
+  // Nature
+  {
+    id: 'nature-yosemite',
+    name: 'Yosemite Dawn',
+    category: 'Nature',
+    type: 'image',
+    url: 'https://images.unsplash.com/photo-1426604966848-d7adac402bff?auto=format&fit=crop&w=2400&q=80',
+    thumbUrl: 'https://images.unsplash.com/photo-1426604966848-d7adac402bff?auto=format&fit=crop&w=400&q=70',
+    fallbackColor: '#1a2721',
+    isDark: true
+  },
+  {
+    id: 'nature-alpine',
+    name: 'Alpine Mist',
+    category: 'Nature',
+    type: 'image',
+    url: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=2400&q=80',
+    thumbUrl: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=400&q=70',
+    fallbackColor: '#1d2b36',
+    isDark: true
+  },
+  {
+    id: 'nature-ocean',
+    name: 'Big Sur Coast',
+    category: 'Nature',
+    type: 'image',
+    url: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=2400&q=80',
+    thumbUrl: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=400&q=70',
+    fallbackColor: '#1e3545',
+    isDark: true
+  },
+  {
+    id: 'nature-forest',
+    name: 'Redwood Canopy',
+    category: 'Nature',
+    type: 'image',
+    url: 'https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=2400&q=80',
+    thumbUrl: 'https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=400&q=70',
+    fallbackColor: '#142218',
+    isDark: true
+  },
+
+  // Minimal
+  {
+    id: 'minimal-dunes',
+    name: 'Mojave Dunes',
+    category: 'Minimal',
+    type: 'image',
+    url: 'https://images.unsplash.com/photo-1509316785289-025f5b846b35?auto=format&fit=crop&w=2400&q=80',
+    thumbUrl: 'https://images.unsplash.com/photo-1509316785289-025f5b846b35?auto=format&fit=crop&w=400&q=70',
+    fallbackColor: '#2e241b',
+    isDark: true
+  },
+  {
+    id: 'minimal-waves',
+    name: 'Silken Horizon',
+    category: 'Minimal',
+    type: 'image',
+    url: 'https://images.unsplash.com/photo-1518837695005-2083093ee35b?auto=format&fit=crop&w=2400&q=80',
+    thumbUrl: 'https://images.unsplash.com/photo-1518837695005-2083093ee35b?auto=format&fit=crop&w=400&q=70',
+    fallbackColor: '#162836',
+    isDark: true
+  },
+  {
+    id: 'minimal-abstract',
+    name: 'Frosted Curves',
+    category: 'Minimal',
+    type: 'image',
+    url: 'https://images.unsplash.com/photo-1557682250-33bd709cbe85?auto=format&fit=crop&w=2400&q=80',
+    thumbUrl: 'https://images.unsplash.com/photo-1557682250-33bd709cbe85?auto=format&fit=crop&w=400&q=70',
+    fallbackColor: '#241838',
+    isDark: true
+  },
+
+  // Dark
+  {
+    id: 'dark-peaks',
+    name: 'Obsidian Peaks',
+    category: 'Dark',
+    type: 'image',
+    url: 'https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=2400&q=80',
+    thumbUrl: 'https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=400&q=70',
+    fallbackColor: '#0b101b',
+    isDark: true
+  },
+  {
+    id: 'dark-rain',
+    name: 'Nocturne Glass',
+    category: 'Dark',
+    type: 'image',
+    url: 'https://images.unsplash.com/photo-1515694346937-94d85e41e6f0?auto=format&fit=crop&w=2400&q=80',
+    thumbUrl: 'https://images.unsplash.com/photo-1515694346937-94d85e41e6f0?auto=format&fit=crop&w=400&q=70',
+    fallbackColor: '#11161d',
+    isDark: true
+  },
+  {
+    id: 'dark-aurora',
+    name: 'Arctic Night',
+    category: 'Dark',
+    type: 'image',
+    url: 'https://images.unsplash.com/photo-1531366936337-7c912a4589a7?auto=format&fit=crop&w=2400&q=80',
+    thumbUrl: 'https://images.unsplash.com/photo-1531366936337-7c912a4589a7?auto=format&fit=crop&w=400&q=70',
+    fallbackColor: '#09151c',
+    isDark: true
+  },
+
+  // Architecture
+  {
+    id: 'arch-minimal',
+    name: 'Concrete Light',
+    category: 'Architecture',
+    type: 'image',
+    url: 'https://images.unsplash.com/photo-1513694203232-719a280e022f?auto=format&fit=crop&w=2400&q=80',
+    thumbUrl: 'https://images.unsplash.com/photo-1513694203232-719a280e022f?auto=format&fit=crop&w=400&q=70',
+    fallbackColor: '#25272b',
+    isDark: true
+  },
+  {
+    id: 'arch-tokyo',
+    name: 'Tokyo Twilight',
+    category: 'Architecture',
+    type: 'image',
+    url: 'https://images.unsplash.com/photo-1540959733332-eab4deabeeaf?auto=format&fit=crop&w=2400&q=80',
+    thumbUrl: 'https://images.unsplash.com/photo-1540959733332-eab4deabeeaf?auto=format&fit=crop&w=400&q=70',
+    fallbackColor: '#141724',
+    isDark: true
+  },
+  {
+    id: 'arch-glass',
+    name: 'Glass Pavilion',
+    category: 'Architecture',
+    type: 'image',
+    url: 'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=2400&q=80',
+    thumbUrl: 'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=400&q=70',
+    fallbackColor: '#16202a',
+    isDark: true
+  },
+
+  // Space
+  {
+    id: 'space-nebula',
+    name: 'Carina Nebula',
+    category: 'Space',
+    type: 'image',
+    url: 'https://images.unsplash.com/photo-1462331940025-496dfbfc7564?auto=format&fit=crop&w=2400&q=80',
+    thumbUrl: 'https://images.unsplash.com/photo-1462331940025-496dfbfc7564?auto=format&fit=crop&w=400&q=70',
+    fallbackColor: '#0e0b1a',
+    isDark: true
+  },
+  {
+    id: 'space-milkyway',
+    name: 'Deep Milky Way',
+    category: 'Space',
+    type: 'image',
+    url: 'https://images.unsplash.com/photo-1419242902214-272b3f66ee7a?auto=format&fit=crop&w=2400&q=80',
+    thumbUrl: 'https://images.unsplash.com/photo-1419242902214-272b3f66ee7a?auto=format&fit=crop&w=400&q=70',
+    fallbackColor: '#090d16',
+    isDark: true
+  },
+  {
+    id: 'space-earth',
+    name: 'Orbital Horizon',
+    category: 'Space',
+    type: 'image',
+    url: 'https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&fit=crop&w=2400&q=80',
+    thumbUrl: 'https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&fit=crop&w=400&q=70',
+    fallbackColor: '#071220',
+    isDark: true
+  }
+];
+
+export function getBackgroundById(id) {
+  return BACKGROUNDS.find((bg) => bg.id === id) || BACKGROUNDS[0];
+}

@@ -1,0 +1,64 @@
+export const SIZE_CONFIG = Object.freeze({
+  large: { cols: 3, rows: 2, perPage: 6, maxAngleY: 13, curveDepth: 44, gap: 24 },
+  medium: { cols: 4, rows: 3, perPage: 12, maxAngleY: 16, curveDepth: 56, gap: 18 },
+  small: { cols: 5, rows: 4, perPage: 20, maxAngleY: 18, curveDepth: 64, gap: 14 },
+  compact: { cols: 6, rows: 4, perPage: 24, maxAngleY: 19, curveDepth: 68, gap: 12 }
+});
+
+export function getSizeConfig(sizeKey) {
+  return SIZE_CONFIG[sizeKey] || SIZE_CONFIG.medium;
+}
+
+function clampInt(val, min, max, fallback) {
+  const n = Number.parseInt(val, 10);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(min, Math.min(max, n));
+}
+
+export function resolveLayoutOptions(sizeOrSettings) {
+  if (typeof sizeOrSettings === 'string' || !sizeOrSettings) {
+    return getSizeConfig(sizeOrSettings);
+  }
+  const base = getSizeConfig(sizeOrSettings.dialSize);
+  const cols = clampInt(sizeOrSettings.columns, 2, 8, base.cols);
+  const rows = clampInt(sizeOrSettings.rows, 1, 6, base.rows);
+  const curvePct = clampInt(sizeOrSettings.curveIntensity, 0, 100, 100);
+  const factor = curvePct / 100;
+  const gap = cols >= 6 ? 12 : cols === 5 ? 14 : cols === 4 ? 18 : 24;
+  return {
+    cols,
+    rows,
+    perPage: cols * rows,
+    maxAngleY: Number((base.maxAngleY * factor).toFixed(3)),
+    curveDepth: Number((base.curveDepth * factor).toFixed(3)),
+    gap
+  };
+}
+
+export function computeColumnTransform(colIndex, totalCols, sizeOrSettings = 'medium') {
+  const cfg = resolveLayoutOptions(sizeOrSettings);
+  const t = totalCols <= 1 ? 0 : (colIndex - (totalCols - 1) / 2) / ((totalCols - 1) / 2);
+  // Left columns rotate +Y (left edge closer to camera), right columns rotate -Y (right edge closer)
+  // Center columns recede along -Z to form a concave Safari-style cylindrical wall.
+  const rotateY = Number((-t * cfg.maxAngleY).toFixed(3)) || 0;
+  const translateZ = Number((-cfg.curveDepth * (1 - t * t)).toFixed(3)) || 0;
+  return { rotateY, translateZ, t };
+}
+
+export function paginateDials(dials, sizeOrSettings = 'medium', pageIndex = 0) {
+  const cfg = resolveLayoutOptions(sizeOrSettings);
+  const list = Array.isArray(dials) ? dials : [];
+  const totalPages = Math.max(1, Math.ceil(list.length / cfg.perPage));
+  const page = Math.max(0, Math.min(pageIndex, totalPages - 1));
+  const start = page * cfg.perPage;
+  const items = list.slice(start, start + cfg.perPage);
+  return {
+    items,
+    page,
+    totalPages,
+    perPage: cfg.perPage,
+    cols: cfg.cols,
+    rows: cfg.rows,
+    gap: cfg.gap
+  };
+}

@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="en" data-theme="modern">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>New Tab — Kool Speed Dial</title>
+  <link rel="icon" type="image/png" href="icons/icon48.png" />
+  <link rel="stylesheet" href="styles/main.css" />
+  <link rel="stylesheet" href="styles/themes.css" />
+</head>
+<body>
+  <div id="bg-layer" aria-hidden="true"></div>
+  <div id="bg-scrim" aria-hidden="true"></div>
+  <div id="stage-floor" aria-hidden="true"></div>
+
+  <div id="app" class="app-shell">
+    <!-- Top Header: Centered Safari-style Segmented Folder Pill Bar -->
+    <header class="top-bar">
+      <div class="top-bar-left"></div>
+      <nav class="folder-pill-bar" id="folder-bar" aria-label="Speed Dial Folders"></nav>
+      <div class="top-bar-right">
+        <button type="button" id="sync-status-pill" class="pill-btn pill-compact" title="Chrome Sync & Backup">
+          <span class="status-dot" id="sync-dot"></span>
+          <span id="sync-status-text">Sync</span>
+        </button>
+        <button type="button" id="btn-settings" class="pill-btn icon-cog-btn" aria-label="Settings" title="Settings — Dial size, columns, theme">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Non-intrusive Chrome Profile Sign-In Banner -->
+    <div id="profile-banner" class="profile-banner hidden" role="status">
+      <span class="profile-banner-msg" id="profile-banner-msg">
+        Sign into a Chrome profile and enable Sync to back up &amp; auto-restore your dials across devices.
+      </span>
+      <div class="profile-banner-actions">
+        <button type="button" id="profile-banner-setup" class="pill-btn pill-compact pill-accent">Setup Guide</button>
+        <button type="button" id="profile-banner-dismiss" class="pill-btn pill-compact" aria-label="Dismiss">✕</button>
+      </div>
+    </div>
+
+    <!-- Edit Mode Toolbar (Safari Top Sites Edit Strip) -->
+    <div id="edit-toolbar" class="edit-toolbar hidden" role="toolbar" aria-label="Edit Wall Controls">
+      <div class="edit-group">
+        <span class="edit-label">Dial Size</span>
+        <div class="segmented-size" id="size-selector" role="group" aria-label="Wall Dial Size">
+          <button type="button" data-size="small">Small (5×4)</button>
+          <button type="button" data-size="medium">Medium (4×3)</button>
+          <button type="button" data-size="large">Large (3×2)</button>
+        </div>
+      </div>
+      <div class="edit-group">
+        <button type="button" id="toolbar-add-dial" class="pill-btn pill-accent">+ Add Dial</button>
+        <button type="button" id="toolbar-manage-folders" class="pill-btn">Folders</button>
+        <button type="button" id="toolbar-done" class="pill-btn pill-primary">Done</button>
+      </div>
+    </div>
+
+    <!-- Main 3D Curved Top Sites Stage -->
+    <main class="stage-wrapper" id="stage-wrapper">
+      <button type="button" id="page-prev" class="page-nav page-prev hidden" aria-label="Previous page">‹</button>
+      <div class="stage" id="stage">
+        <div class="wall-grid" id="wall-grid" role="list"></div>
+        <div class="wall-reflection" id="wall-reflection" aria-hidden="true"></div>
+      </div>
+      <button type="button" id="page-next" class="page-nav page-next hidden" aria-label="Next page">›</button>
+      <div class="pagination-dots hidden" id="pagination-dots" aria-label="Pages"></div>
+    </main>
+
+    <!-- Bottom Bar (Matching Safari Top Sites: Edit on left, Search on right) -->
+    <footer class="bottom-bar">
+      <div class="bottom-left">
+        <button type="button" id="btn-edit" class="pill-btn">Edit</button>
+        <button type="button" id="btn-add-dial" class="pill-btn" title="Add Speed Dial">+ Add</button>
+        <button type="button" id="btn-backgrounds" class="pill-btn" title="Choose Background">Backgrounds</button>
+        <button type="button" id="btn-theme-toggle" class="pill-btn" title="Switch Visual Style">
+          <span id="theme-toggle-label">Modern Glass</span>
+        </button>
+        <button type="button" id="btn-sync" class="pill-btn" title="Backup & Restore">Sync</button>
+      </div>
+      <div class="bottom-right">
+        <div class="search-pill">
+          <span class="search-icon" aria-hidden="true">⌕</span>
+          <input
+            type="search"
+            id="search-input"
+            class="search-input"
+            placeholder="Search Dials ( / )"
+            autocomplete="off"
+            spellcheck="false"
+            aria-label="Search Speed Dials"
+          />
+          <button type="button" id="search-clear" class="search-clear hidden" aria-label="Clear search">✕</button>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Add / Edit Speed Dial Modal -->
+  <div id="dial-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="dial-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="dial-modal-title">Add Speed Dial</h2>
+        <button type="button" class="modal-close" data-close-modal="dial-modal" aria-label="Close">✕</button>
+      </div>
+      <form id="dial-form" class="modal-body">
+        <div class="dial-preview-row">
+          <div class="dial-preview-box" id="dial-preview-box">
+            <img id="dial-preview-img" alt="" class="hidden" />
+            <div id="dial-preview-fallback" class="dial-fallback">
+              <span class="dial-monogram" id="dial-preview-monogram">KS</span>
+            </div>
+          </div>
+          <div class="dial-preview-meta">
+            <p class="hint-text">Auto-fetches a live website preview unless you provide a custom Thumbnail URL below.</p>
+            <button type="button" id="btn-refresh-preview" class="pill-btn pill-compact">Refresh Preview</button>
+          </div>
+        </div>
+
+        <label class="field">
+          <span>URL *</span>
+          <input type="text" id="dial-url-input" placeholder="https://example.com" required />
+        </label>
+
+        <label class="field">
+          <span>Name</span>
+          <input type="text" id="dial-title-input" placeholder="Friendly name (e.g. GitHub)" maxlength="80" />
+        </label>
+
+        <div class="field-row">
+          <label class="field">
+            <span>Folder</span>
+            <select id="dial-folder-select"></select>
+          </label>
+          <div class="field field-inline-btn">
+            <span>&nbsp;</span>
+            <button type="button" id="btn-inline-new-folder" class="pill-btn">+ Folder</button>
+          </div>
+        </div>
+
+        <label class="field">
+          <span>Custom Thumbnail URL (optional)</span>
+          <input type="text" id="dial-thumb-input" placeholder="https://.../preview.png" />
+        </label>
+
+        <div class="modal-footer">
+          <button type="button" id="btn-delete-dial" class="pill-btn pill-danger hidden">Delete</button>
+          <div class="modal-footer-right">
+            <button type="button" class="pill-btn" data-close-modal="dial-modal">Cancel</button>
+            <button type="submit" class="pill-btn pill-primary">Save Dial</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Folder Manager Modal -->
+  <div id="folder-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="folder-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="folder-modal-title">Manage Folders</h2>
+        <button type="button" class="modal-close" data-close-modal="folder-modal" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body">
+        <form id="folder-create-form" class="inline-create-form">
+          <input type="text" id="folder-new-name" placeholder="New folder name..." maxlength="40" required />
+          <button type="submit" class="pill-btn pill-primary">Add Folder</button>
+        </form>
+        <ul id="folder-manage-list" class="folder-manage-list"></ul>
+        <p class="hint-text">Deleting a folder moves its dials back to All without deleting them.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Curated Backgrounds Modal -->
+  <div id="bg-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="bg-modal-title">
+    <div class="modal-card modal-wide">
+      <div class="modal-header">
+        <h2 id="bg-modal-title">Backgrounds &amp; Appearance</h2>
+        <button type="button" class="modal-close" data-close-modal="bg-modal" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="bg-controls-top">
+          <div class="bg-category-tabs" id="bg-category-tabs" role="tablist"></div>
+          <label class="toggle-switch">
+            <input type="checkbox" id="toggle-reflection" />
+            <span>Floor Reflection</span>
+          </label>
+        </div>
+
+        <div id="bg-grid" class="bg-grid"></div>
+
+        <form id="bg-custom-form" class="inline-create-form bg-custom-form">
+          <input type="text" id="bg-custom-url" placeholder="Or paste a custom background image URL (https://...)" />
+          <button type="submit" class="pill-btn pill-primary">Apply URL</button>
+          <button type="button" id="bg-clear-custom" class="pill-btn">Clear</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Chrome Profile Sync & Backup Modal -->
+  <div id="sync-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="sync-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="sync-modal-title">Chrome Sync &amp; Backup</h2>
+        <button type="button" class="modal-close" data-close-modal="sync-modal" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="sync-account-card" id="sync-account-card">
+          <div class="sync-account-row">
+            <span class="status-dot" id="modal-sync-dot"></span>
+            <div>
+              <div class="sync-account-title" id="modal-sync-title">Checking Chrome Profile...</div>
+              <div class="sync-account-sub" id="modal-sync-sub"></div>
+            </div>
+          </div>
+          <div id="sync-setup-guide" class="sync-setup-guide hidden">
+            <p>To sync your speed dials automatically across devices:</p>
+            <ol>
+              <li>Click your Chrome profile avatar in the top-right browser toolbar.</li>
+              <li>Sign in with your Google Account and turn on <strong>Sync</strong>.</li>
+              <li>Or open <code>chrome://settings/syncSetup</code> and enable <strong>Extensions</strong> sync.</li>
+            </ol>
+            <button type="button" id="btn-copy-sync-url" class="pill-btn pill-compact">Copy chrome://settings/syncSetup</button>
+          </div>
+        </div>
+
+        <div class="quota-block">
+          <div class="quota-header">
+            <span>Chrome Sync Storage Used</span>
+            <span id="quota-label">0 KB / 100 KB</span>
+          </div>
+          <div class="quota-bar">
+            <div class="quota-fill" id="quota-fill"></div>
+          </div>
+          <div class="sync-meta-line" id="sync-last-updated">Last synced: —</div>
+        </div>
+
+        <div class="sync-actions-grid">
+          <button type="button" id="btn-backup-now" class="pill-btn pill-primary">Backup to Chrome Account</button>
+          <button type="button" id="btn-restore-now" class="pill-btn">Restore from Chrome Account</button>
+          <button type="button" id="btn-export-json" class="pill-btn">Export JSON File</button>
+          <label class="pill-btn file-btn">
+            Import JSON File
+            <input type="file" id="input-import-json" accept="application/json,.json" hidden />
+          </label>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" id="btn-reset-defaults" class="pill-btn pill-danger">Reset to Defaults</button>
+          <button type="button" class="pill-btn" data-close-modal="sync-modal">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div id="settings-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="settings-modal-title">Wall &amp; Appearance Settings</h2>
+        <button type="button" class="modal-close" data-close-modal="settings-modal" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="field">
+          <span>Visual Style</span>
+          <div class="segmented-size" id="settings-theme-selector" role="group" aria-label="Visual Style">
+            <button type="button" data-theme="modern">Modern Glass 3D</button>
+            <button type="button" data-theme="retro">Retro Safari Classic</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <span>Quick Grid Presets</span>
+          <div class="segmented-size" id="settings-preset-selector" role="group" aria-label="Grid Presets">
+            <button type="button" data-size="large">Large 3×2</button>
+            <button type="button" data-size="medium">Medium 4×3</button>
+            <button type="button" data-size="small">Small 5×4</button>
+            <button type="button" data-size="compact">Compact 6×4</button>
+          </div>
+        </div>
+
+        <div class="settings-grid">
+          <label class="slider-field">
+            <div class="slider-header">
+              <span>Dials per Row</span>
+              <span id="val-columns" class="slider-val">4</span>
+            </div>
+            <input type="range" id="setting-columns" class="range-input" min="2" max="8" step="1" />
+          </label>
+
+          <label class="slider-field">
+            <div class="slider-header">
+              <span>Rows per Page</span>
+              <span id="val-rows" class="slider-val">3</span>
+            </div>
+            <input type="range" id="setting-rows" class="range-input" min="1" max="6" step="1" />
+          </label>
+
+          <label class="slider-field">
+            <div class="slider-header">
+              <span>Dial Size / Wall Scale</span>
+              <span id="val-wall-scale" class="slider-val">92%</span>
+            </div>
+            <input type="range" id="setting-wall-scale" class="range-input" min="60" max="100" step="2" />
+          </label>
+
+          <label class="slider-field">
+            <div class="slider-header">
+              <span>3D Curve Depth</span>
+              <span id="val-curve" class="slider-val">100%</span>
+            </div>
+            <input type="range" id="setting-curve" class="range-input" min="0" max="100" step="5" />
+          </label>
+        </div>
+
+        <div class="settings-toggles">
+          <label class="toggle-switch">
+            <input type="checkbox" id="setting-reflection" />
+            <span>Floor Reflection</span>
+          </label>
+          <label class="toggle-switch">
+            <input type="checkbox" id="setting-always-labels" />
+            <span>Always Show Dial Titles</span>
+          </label>
+        </div>
+
+        <div class="modal-footer">
+          <div class="edit-group">
+            <button type="button" id="settings-open-bg" class="pill-btn pill-compact">Backgrounds</button>
+            <button type="button" id="settings-open-sync" class="pill-btn pill-compact">Sync &amp; Backup</button>
+          </div>
+          <button type="button" class="pill-btn pill-primary" data-close-modal="settings-modal">Done</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Context Menu -->
+  <div id="context-menu" class="context-menu hidden" role="menu"></div>
+
+  <!-- Toast Notifications -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <script type="module" src="src/app.js"></script>
+</body>
+</html>

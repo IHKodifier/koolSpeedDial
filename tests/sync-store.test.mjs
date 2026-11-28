@@ -1,0 +1,224 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import {
+  CHUNK_PREFIX,
+  META_KEY,
+  exportStateToJson,
+  getChromeSyncStatus,
+  handleInstallSync,
+  loadFromSync,
+  parseImportedJson,
+  saveToSync,
+  validateAndNormalizeState
+} from '../src/sync-store.js';
+import { computeColumnTransform, paginateDials } from '../src/wall-layout.js';
+import { createDefaultState, normalizeUrl } from '../src/defaults.js';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+function createMockChrome({ syncAccount = true, anyAccount = true } = {}) {
+  const stores = { sync: {}, local: {} };
+  const makeArea = (name) => ({
+    get(keys, cb) {
+      const keyList = Array.isArray(keys) ? keys : [keys];
+      const out = {};
+      for (const k of keyList) {
+        if (k in stores[name]) out[k] = structuredClone(stores[name][k]);
+      }
+      cb(out);
+    },
+    set(items, cb) {
+      for (const [k, v] of Object.entries(items)) {
+        stores[name][k] = structuredClone(v);
+      }
+      cb?.();
+    },
+    remove(keys, cb) {
+      const keyList = Array.isArray(keys) ? keys : [keys];
+      for (const k of keyList) delete stores[name][k];
+      cb?.();
+    }
+  });
+
+  return {
+    stores,
+    storage: {
+      sync: makeArea('sync'),
+      local: makeArea('local')
+    },
+    identity: {
+      getProfileUserInfo({ accountStatus }, cb) {
+        if (accountStatus === 'SYNC') {
+          cb(syncAccount ? { id: '123', email: 'user@gmail.com' } : { id: '', email: '' });
+        } else {
+          cb(anyAccount ? { id: '123', email: 'user@gmail.com' } : { id: '', email: '' });
+        }
+      }
+    }
+  };
+}
+
+test('chunked saveToSync and loadFromSync round-trips large payloads and cleans stale chunks', async () => {
+  const mockChrome = createMockChrome();
+  const state = createDefaultState();
+  // Create > 15 KB payload to force 3+ chunks
+  state.dials = Array.from({ length: 120 }, (_, i) => ({
+    id: `d_${i}`,
+    title: `Site ${i} — Speed Dial Entry`,
+    url: `https://example${i}.com/workspace/dashboard/view`,
+    thumbnailUrl: `https://cdn.example${i}.com/thumb-${i}.png`,
+    folderId: 'f_work',
+    order: i
+  }));
+
+  const res = await saveToSync(state, mockChrome);
+  assert.ok(res.meta.chunks >= 3, `Expected >= 3 chunks, got ${res.meta.chunks}`);
+  assert.ok(mockChrome.stores.sync[META_KEY]);
+
+  const loaded = await loadFromSync(mockChrome);
+  assert.equal(loaded.state.dials.length, 120);
+  assert.equal(loaded.state.dials[42].title, 'Site 42 — Speed Dial Entry');
+
+  // Shrink payload and verify stale chunks are removed
+  state.dials = state.dials.slice(0, 2);
+  const res2 = await saveToSync(state, mockChrome);
+  assert.equal(res2.meta.chunks, 1);
+  assert.equal(mockChrome.stores.sync[`${CHUNK_PREFIX}1`], undefined);
+  assert.equal(mockChrome.stores.sync[`${CHUNK_PREFIX}2`], undefined);
+});
+
+test('saveToSync rejects payloads exceeding 100 KB quota', async () => {
+  const mockChrome = createMockChrome();
+  const state = createDefaultState();
+  state.dials = Array.from({ length: 700 }, (_, i) => ({
+    id: `d_${i}`,
+    title: `Very Long Speed Dial Entry Name Number ${i}`,
+    url: `https://example-${i}.com/very/long/path/to/exceed/sync/quota`,
+    thumbnailUrl: `https://images.example-${i}.com/assets/preview/highres-${i}.jpg`,
+    folderId: 'f_dev',
+    order: i
+  }));
+
+  await assert.rejects(() => saveToSync(state, mockChrome), /Sync quota exceeded/);
+});
+
+test('loadFromSync detects checksum mismatch', async () => {
+  const mockChrome = createMockChrome();
+  const state = createDefaultState();
+  await saveToSync(state, mockChrome);
+  mockChrome.stores.sync[`${CHUNK_PREFIX}0`] += 'corrupted';
+  await assert.rejects(() => loadFromSync(mockChrome), /checksum mismatch/);
+});
+
+test('handleInstallSync auto-restores existing sync data on fresh install', async () => {
+  const mockChrome = createMockChrome();
+  const existing = createDefaultState();
+  existing.settings.theme = 'retro';
+  existing.dials = [
+    { id: 'd_custom', title: 'My Custom Site', url: 'https://my.site.dev', thumbnailUrl: '', folderId: 'f_dev', order: 0 }
+  ];
+  await saveToSync(existing, mockChrome);
+
+  // Fresh install has empty local storage
+  const result = await handleInstallSync(mockChrome);
+  assert.equal(result.restored, true);
+  assert.equal(result.state.settings.theme, 'retro');
+  assert.equal(result.state.dials.length, 1);
+  assert.equal(result.state.dials[0].title, 'My Custom Site');
+  assert.equal(mockChrome.stores.local.ksd_install_notice.type, 'restored');
+});
+
+test('getChromeSyncStatus detects synced, signed_in_no_sync, not_signed_in, and preview', async () => {
+  assert.equal((await getChromeSyncStatus(createMockChrome({ syncAccount: true }))).status, 'synced');
+  assert.equal(
+    (await getChromeSyncStatus(createMockChrome({ syncAccount: false, anyAccount: true }))).status,
+    'signed_in_no_sync'
+  );
+  assert.equal(
+    (await getChromeSyncStatus(createMockChrome({ syncAccount: false, anyAccount: false }))).status,
+    'not_signed_in'
+  );
+  assert.equal((await getChromeSyncStatus(undefined)).status, 'preview');
+});
+
+test('URL normalization and JSON export/import reject unsafe schemes', () => {
+  assert.equal(normalizeUrl('github.com'), 'https://github.com');
+  assert.equal(normalizeUrl('javascript:alert(1)'), '');
+
+  const state = createDefaultState();
+  const json = exportStateToJson(state);
+  const parsed = parseImportedJson(json);
+  assert.equal(parsed.dials.length, state.dials.length);
+
+  const sanitized = validateAndNormalizeState({
+    dials: [{ id: 'bad', title: 'XSS', url: 'javascript:alert(1)' }]
+  });
+  assert.equal(sanitized.dials.length, 0);
+});
+
+test('wall-layout computes symmetric concave 3D curve and paginates accurately', () => {
+  const left = computeColumnTransform(0, 4, 'medium');
+  const midL = computeColumnTransform(1, 4, 'medium');
+  const midR = computeColumnTransform(2, 4, 'medium');
+  const right = computeColumnTransform(3, 4, 'medium');
+
+  assert.ok(left.rotateY > 0);
+  assert.equal(left.rotateY, -right.rotateY);
+  assert.equal(midL.rotateY, -midR.rotateY);
+  assert.ok(midL.translateZ < left.translateZ);
+
+  const center = computeColumnTransform(1, 3, 'large');
+  assert.equal(center.rotateY, 0);
+
+  const page1 = paginateDials(Array.from({ length: 15 }, (_, i) => i), 'medium', 1);
+  assert.equal(page1.totalPages, 2);
+  assert.equal(page1.items.length, 3);
+
+  const customFlat = computeColumnTransform(0, 6, { dialSize: 'compact', columns: 6, rows: 4, curveIntensity: 0 });
+  assert.equal(customFlat.rotateY, 0);
+  assert.equal(customFlat.translateZ, 0);
+
+  const customPage = paginateDials(Array.from({ length: 30 }, (_, i) => i), { columns: 6, rows: 4 }, 0);
+  assert.equal(customPage.perPage, 24);
+  assert.equal(customPage.totalPages, 2);
+});
+
+test('validateAndNormalizeState clamps custom layout settings', () => {
+  const normalized = validateAndNormalizeState({
+    settings: {
+      theme: 'modern',
+      dialSize: 'compact',
+      columns: 99,
+      rows: 0,
+      wallScale: 40,
+      curveIntensity: -10,
+      alwaysShowLabels: true
+    }
+  });
+  assert.equal(normalized.settings.columns, 8);
+  assert.equal(normalized.settings.rows, 1);
+  assert.equal(normalized.settings.wallScale, 60);
+  assert.equal(normalized.settings.curveIntensity, 0);
+  assert.equal(normalized.settings.alwaysShowLabels, true);
+});
+
+test('manifest.json, icons, and newtab.html references are valid', () => {
+  const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.json'), 'utf8'));
+  assert.equal(manifest.manifest_version, 3);
+  assert.equal(manifest.chrome_url_overrides.newtab, 'newtab.html');
+
+  for (const iconRel of Object.values(manifest.icons)) {
+    const buf = fs.readFileSync(path.join(ROOT, iconRel));
+    assert.deepEqual([...buf.subarray(0, 4)], [0x89, 0x50, 0x4e, 0x47]);
+  }
+
+  assert.ok(fs.existsSync(path.join(ROOT, manifest.background.service_worker)));
+  const html = fs.readFileSync(path.join(ROOT, 'newtab.html'), 'utf8');
+  assert.ok(html.includes('src="src/app.js"'));
+  assert.ok(html.includes('href="styles/main.css"'));
+  assert.ok(html.includes('href="styles/themes.css"'));
+});

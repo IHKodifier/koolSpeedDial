@@ -1,0 +1,450 @@
+import { getBackgroundById } from './backgrounds.js';
+import { getBrandGradient, getFaviconUrl, getHostname, getThumbnailCandidates } from './thumbnails.js';
+import { computeColumnTransform, paginateDials } from './wall-layout.js';
+
+export function showToast(message, type = 'info') {
+  const container = document.getElementById('toast-container');
+  if (!container) return;
+  const el = document.createElement('div');
+  el.className = `toast ${type === 'error' ? 'error' : ''}`;
+  el.textContent = message;
+  container.appendChild(el);
+  setTimeout(() => {
+    el.remove();
+  }, 3400);
+}
+
+export function applyThemeAndBackground(settings) {
+  const theme = settings.theme === 'retro' ? 'retro' : 'modern';
+  document.documentElement.setAttribute('data-theme', theme);
+
+  const toggleLabel = document.getElementById('theme-toggle-label');
+  if (toggleLabel) {
+    toggleLabel.textContent = theme === 'retro' ? 'Retro Classic' : 'Modern Glass';
+  }
+
+  const bgLayer = document.getElementById('bg-layer');
+  if (!bgLayer) return;
+
+  if (settings.customBackgroundUrl) {
+    bgLayer.style.backgroundColor = '#0c0e12';
+    bgLayer.style.backgroundImage = `url("${settings.customBackgroundUrl.replace(/"/g, '%22')}")`;
+    return;
+  }
+
+  const bg = getBackgroundById(settings.backgroundId);
+  bgLayer.style.backgroundColor = bg.fallbackColor || '#0c0e12';
+  if (bg.type === 'image') {
+    bgLayer.style.backgroundImage = `url("${bg.url}")`;
+  } else {
+    bgLayer.style.backgroundImage = bg.value;
+  }
+}
+
+export function renderFolderBar(folders, activeFolderId, handlers) {
+  const bar = document.getElementById('folder-bar');
+  if (!bar) return;
+  bar.replaceChildren();
+
+  const makeTab = (id, label, isActive, onClick, isFolder = false) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `folder-tab${isActive ? ' active' : ''}`;
+    btn.textContent = label;
+    btn.dataset.folderId = id;
+    btn.addEventListener('click', onClick);
+    if (isFolder) {
+      btn.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+        handlers.onFolderContextMenu(e, id);
+      });
+    }
+    return btn;
+  };
+
+  bar.appendChild(
+    makeTab('all', 'All', activeFolderId === 'all', () => handlers.onSelectFolder('all'))
+  );
+
+  for (const folder of folders) {
+    bar.appendChild(
+      makeTab(
+        folder.id,
+        folder.name,
+        activeFolderId === folder.id,
+        () => handlers.onSelectFolder(folder.id),
+        true
+      )
+    );
+  }
+
+  const addBtn = document.createElement('button');
+  addBtn.type = 'button';
+  addBtn.className = 'folder-tab folder-tab-add';
+  addBtn.textContent = '+';
+  addBtn.title = 'New Folder';
+  addBtn.setAttribute('aria-label', 'Create New Folder');
+  addBtn.addEventListener('click', handlers.onCreateFolderQuick);
+  bar.appendChild(addBtn);
+}
+
+function createFallbackElement(dial) {
+  const fallback = document.createElement('div');
+  fallback.className = 'dial-fallback';
+  const brand = getBrandGradient(dial.url, dial.title);
+  fallback.style.background = `linear-gradient(145deg, ${brand.from} 0%, ${brand.to} 100%)`;
+
+  const faviconUrl = getFaviconUrl(dial.url);
+  if (faviconUrl) {
+    const icon = document.createElement('img');
+    icon.className = 'dial-favicon';
+    icon.alt = '';
+    icon.src = faviconUrl;
+    icon.addEventListener('error', () => {
+      icon.remove();
+      const mono = document.createElement('span');
+      mono.className = 'dial-monogram';
+      mono.textContent = brand.monogram;
+      fallback.prepend(mono);
+    });
+    fallback.appendChild(icon);
+  } else {
+    const mono = document.createElement('span');
+    mono.className = 'dial-monogram';
+    mono.textContent = brand.monogram;
+    fallback.appendChild(mono);
+  }
+
+  const host = document.createElement('span');
+  host.className = 'dial-fallback-host';
+  host.textContent = getHostname(dial.url) || dial.title;
+  fallback.appendChild(host);
+  return fallback;
+}
+
+export function mountDialThumbnail(container, dial, onFallback) {
+  const candidates = getThumbnailCandidates(dial);
+  if (!candidates.length) {
+    container.appendChild(createFallbackElement(dial));
+    onFallback?.(true);
+    return;
+  }
+
+  let idx = 0;
+  const img = document.createElement('img');
+  img.className = 'dial-thumb';
+  img.alt = dial.title;
+  img.loading = 'eager';
+  img.draggable = false;
+
+  const tryNext = () => {
+    if (idx < candidates.length) {
+      img.src = candidates[idx++];
+    } else {
+      img.remove();
+      container.appendChild(createFallbackElement(dial));
+      onFallback?.(true);
+    }
+  };
+
+  img.addEventListener('error', tryNext);
+  img.addEventListener('load', () => {
+    onFallback?.(false, img.src);
+  });
+  container.appendChild(img);
+  tryNext();
+}
+
+export function renderWall(dials, settings, uiState, handlers) {
+  const grid = document.getElementById('wall-grid');
+  const reflection = document.getElementById('wall-reflection');
+  const prevBtn = document.getElementById('page-prev');
+  const nextBtn = document.getElementById('page-next');
+  const dotsEl = document.getElementById('pagination-dots');
+  if (!grid || !reflection) return { page: 0, totalPages: 1 };
+
+  const stageEl = document.getElementById('stage');
+  if (stageEl) {
+    const scale = Math.max(60, Math.min(100, Number(settings.wallScale) || 92)) / 100;
+    stageEl.style.setProperty('--wall-scale', String(scale));
+  }
+
+  const { items, page, totalPages, cols, rows, gap } = paginateDials(
+    dials,
+    settings,
+    uiState.pageIndex
+  );
+
+  grid.classList.toggle('is-editing', uiState.isEditing);
+  grid.classList.toggle('always-show-labels', Boolean(settings.alwaysShowLabels));
+  grid.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
+  grid.style.gap = `${gap}px`;
+  reflection.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
+  reflection.style.gap = `${gap}px`;
+
+  grid.replaceChildren();
+  reflection.replaceChildren();
+
+  if (items.length === 0 && !uiState.isEditing) {
+    reflection.classList.add('hidden');
+    const empty = document.createElement('div');
+    empty.className = 'empty-wall-state';
+    const h3 = document.createElement('h3');
+    h3.textContent = uiState.searchQuery ? 'No matching speed dials' : 'This folder is empty';
+    const p = document.createElement('p');
+    p.textContent = uiState.searchQuery
+      ? 'Try a different search term or clear the search box.'
+      : 'Add your favorite sites to build your 3D Top Sites wall.';
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'pill-btn pill-primary';
+    btn.textContent = uiState.searchQuery ? 'Clear Search' : '+ Add Speed Dial';
+    btn.addEventListener('click', () => {
+      if (uiState.searchQuery) handlers.onClearSearch();
+      else handlers.onOpenAddDial();
+    });
+    empty.append(h3, p, btn);
+    grid.appendChild(empty);
+  } else {
+    const showReflection = settings.showReflection && items.length > 0;
+    reflection.classList.toggle('hidden', !showReflection);
+
+    const totalSlots = uiState.isEditing ? cols * rows : items.length;
+    const columnNodes = [];
+    const reflectionCols = [];
+
+    for (let c = 0; c < cols; c++) {
+      const { rotateY, translateZ } = computeColumnTransform(c, cols, settings);
+      const colEl = document.createElement('div');
+      colEl.className = 'wall-column';
+      colEl.style.gap = `${gap}px`;
+      colEl.style.transform = `translateZ(${translateZ}px) rotateY(${rotateY}deg)`;
+      columnNodes.push(colEl);
+      grid.appendChild(colEl);
+
+      if (showReflection) {
+        const refCol = document.createElement('div');
+        refCol.className = 'reflection-col';
+        refCol.style.transform = `translateZ(${translateZ}px) rotateY(${rotateY}deg)`;
+        reflectionCols.push(refCol);
+        reflection.appendChild(refCol);
+      }
+    }
+
+    const bottomCardsByCol = new Array(cols).fill(null);
+
+    for (let slot = 0; slot < totalSlots; slot++) {
+      const r = Math.floor(slot / cols);
+      const c = slot % cols;
+      if (r >= rows) break;
+
+      const dial = items[slot];
+      if (!dial) {
+        const emptySlot = document.createElement('button');
+        emptySlot.type = 'button';
+        emptySlot.className = 'dial-empty-slot';
+        emptySlot.textContent = '+';
+        emptySlot.title = 'Add Speed Dial here';
+        emptySlot.addEventListener('click', handlers.onOpenAddDial);
+        columnNodes[c].appendChild(emptySlot);
+        continue;
+      }
+
+      const card = document.createElement('a');
+      card.className = 'dial-card';
+      card.href = dial.url;
+      card.dataset.dialId = dial.id;
+      card.setAttribute('role', 'listitem');
+      card.draggable = true;
+
+      let resolvedSrc = '';
+      mountDialThumbnail(card, dial, (isFallback, src) => {
+        if (isFallback) {
+          card.classList.add('is-fallback');
+        } else if (src) {
+          resolvedSrc = src;
+          const refImg = bottomCardsByCol[c]?.refImg;
+          if (refImg) refImg.src = src;
+        }
+      });
+
+      const label = document.createElement('span');
+      label.className = 'dial-label';
+      label.textContent = dial.title;
+      card.appendChild(label);
+
+      if (uiState.isEditing) {
+        const overlay = document.createElement('div');
+        overlay.className = 'dial-edit-overlay';
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'dial-action-btn dial-action-delete';
+        delBtn.textContent = '✕';
+        delBtn.title = 'Delete dial';
+        delBtn.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          handlers.onDeleteDial(dial.id);
+        });
+
+        const editBtn = document.createElement('button');
+        editBtn.type = 'button';
+        editBtn.className = 'dial-action-btn';
+        editBtn.textContent = '✎';
+        editBtn.title = 'Edit dial';
+        editBtn.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          handlers.onEditDial(dial.id);
+        });
+
+        overlay.append(delBtn, editBtn);
+        card.appendChild(overlay);
+
+        card.addEventListener('click', (e) => {
+          e.preventDefault();
+          handlers.onEditDial(dial.id);
+        });
+      }
+
+      card.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+        handlers.onDialContextMenu(e, dial.id);
+      });
+
+      // Drag and drop reordering
+      card.addEventListener('dragstart', (e) => {
+        card.classList.add('dragging');
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', dial.id);
+      });
+      card.addEventListener('dragend', () => {
+        card.classList.remove('dragging');
+        grid.querySelectorAll('.drag-over').forEach((el) => el.classList.remove('drag-over'));
+      });
+      card.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'move';
+        card.classList.add('drag-over');
+      });
+      card.addEventListener('dragleave', () => {
+        card.classList.remove('drag-over');
+      });
+      card.addEventListener('drop', (e) => {
+        e.preventDefault();
+        card.classList.remove('drag-over');
+        const draggedId = e.dataTransfer.getData('text/plain');
+        if (draggedId && draggedId !== dial.id) {
+          handlers.onReorderDials(draggedId, dial.id);
+        }
+      });
+
+      columnNodes[c].appendChild(card);
+
+      if (showReflection) {
+        bottomCardsByCol[c] = { dial, resolvedSrc, refImg: null };
+      }
+    }
+
+    if (showReflection) {
+      for (let c = 0; c < cols; c++) {
+        const info = bottomCardsByCol[c];
+        if (!info) continue;
+        const refCard = document.createElement('div');
+        refCard.className = 'reflection-card';
+        const brand = getBrandGradient(info.dial.url, info.dial.title);
+        refCard.style.background = `linear-gradient(145deg, ${brand.from} 0%, ${brand.to} 100%)`;
+        const refImg = document.createElement('img');
+        refImg.alt = '';
+        if (info.resolvedSrc) refImg.src = info.resolvedSrc;
+        refImg.addEventListener('error', () => refImg.remove());
+        info.refImg = refImg;
+        refCard.appendChild(refImg);
+        reflectionCols[c].appendChild(refCard);
+      }
+    }
+  }
+
+  // Pagination controls
+  const showPages = totalPages > 1;
+  prevBtn?.classList.toggle('hidden', !showPages || page === 0);
+  nextBtn?.classList.toggle('hidden', !showPages || page >= totalPages - 1);
+  if (dotsEl) {
+    dotsEl.classList.toggle('hidden', !showPages);
+    dotsEl.replaceChildren();
+    if (showPages) {
+      for (let i = 0; i < totalPages; i++) {
+        const dot = document.createElement('button');
+        dot.type = 'button';
+        dot.className = `page-dot${i === page ? ' active' : ''}`;
+        dot.setAttribute('aria-label', `Page ${i + 1}`);
+        dot.addEventListener('click', () => handlers.onSelectPage(i));
+        dotsEl.appendChild(dot);
+      }
+    }
+  }
+
+  return { page, totalPages };
+}
+
+export function renderSyncStatus(syncStatus, meta) {
+  const dot = document.getElementById('sync-dot');
+  const text = document.getElementById('sync-status-text');
+  const banner = document.getElementById('profile-banner');
+  const modalDot = document.getElementById('modal-sync-dot');
+  const modalTitle = document.getElementById('modal-sync-title');
+  const modalSub = document.getElementById('modal-sync-sub');
+  const guide = document.getElementById('sync-setup-guide');
+
+  if (!dot || !text) return;
+
+  dot.className = 'status-dot';
+  if (modalDot) modalDot.className = 'status-dot';
+
+  if (syncStatus.status === 'synced') {
+    dot.classList.add('synced');
+    modalDot?.classList.add('synced');
+    text.textContent = syncStatus.email ? 'Synced' : 'Chrome Sync';
+    if (modalTitle) modalTitle.textContent = 'Chrome Profile Sync Active';
+    if (modalSub) {
+      modalSub.textContent = syncStatus.email
+        ? `Signed in as ${syncStatus.email}`
+        : 'Synced via your active Chrome profile';
+    }
+    banner?.classList.add('hidden');
+    guide?.classList.add('hidden');
+  } else if (syncStatus.status === 'signed_in_no_sync' || syncStatus.status === 'not_signed_in') {
+    dot.classList.add('warn');
+    modalDot?.classList.add('warn');
+    text.textContent = 'Sync Off';
+    if (modalTitle) {
+      modalTitle.textContent =
+        syncStatus.status === 'signed_in_no_sync'
+          ? 'Chrome Sync is Turned Off'
+          : 'No Chrome Profile Signed In';
+    }
+    if (modalSub) {
+      modalSub.textContent = syncStatus.email
+        ? `Signed in as ${syncStatus.email}, but Chrome Sync is disabled.`
+        : 'Sign into a Chrome profile to enable automatic cloud backup & restore.';
+    }
+    if (!sessionStorage.getItem('ksd_banner_dismissed')) {
+      banner?.classList.remove('hidden');
+    }
+    guide?.classList.remove('hidden');
+  } else {
+    text.textContent = 'Local Preview';
+    if (modalTitle) modalTitle.textContent = 'Local Preview Mode';
+    if (modalSub) modalSub.textContent = 'Load as a Chrome extension to enable Chrome Profile Sync.';
+    banner?.classList.add('hidden');
+    guide?.classList.add('hidden');
+  }
+
+  const lastUpdatedEl = document.getElementById('sync-last-updated');
+  if (lastUpdatedEl) {
+    lastUpdatedEl.textContent = meta?.updatedAt
+      ? `Last synced: ${new Date(meta.updatedAt).toLocaleString()}`
+      : 'Last synced: Not yet synced';
+  }
+}
