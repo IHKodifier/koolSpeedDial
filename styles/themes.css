@@ -108,6 +108,13 @@ html[data-theme="retro"] .dial-card:hover {
   box-shadow: 0 18px 40px rgba(0, 0, 0, 0.92), 0 0 14px rgba(130, 190, 255, 0.35);
 }
 
+html[data-theme="retro"] .dial-label {
+  background: rgba(255, 255, 255, 0.96);
+  color: #111827;
+  border-color: rgba(0, 0, 0, 0.28);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.65);
+}
+
 html[data-theme="retro"] .reflection-card {
   border-radius: 3px;
   opacity: 0.72;

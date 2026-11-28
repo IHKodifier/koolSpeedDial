@@ -218,6 +218,7 @@ export function renderWall(dials, settings, uiState, handlers) {
       const colEl = document.createElement('div');
       colEl.className = 'wall-column';
       colEl.style.gap = `${gap}px`;
+      colEl.style.setProperty('--col-z', `${translateZ}px`);
       colEl.style.transform = `translateZ(${translateZ}px) rotateY(${rotateY}deg)`;
       columnNodes.push(colEl);
       grid.appendChild(colEl);
