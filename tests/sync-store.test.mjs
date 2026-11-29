@@ -17,6 +17,13 @@ import {
 } from '../src/sync-store.js';
 import { computeColumnTransform, paginateDials } from '../src/wall-layout.js';
 import { createDefaultState, normalizeUrl } from '../src/defaults.js';
+import {
+  assignDialsToFolder,
+  createFolderInState,
+  deleteFolderInState,
+  moveFolderInState,
+  renameFolderInState
+} from '../src/folder-ops.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -185,6 +192,20 @@ test('wall-layout computes symmetric concave 3D curve and paginates accurately',
   const customPage = paginateDials(Array.from({ length: 30 }, (_, i) => i), { columns: 6, rows: 4 }, 0);
   assert.equal(customPage.perPage, 24);
   assert.equal(customPage.totalPages, 2);
+
+  // Quick-add tile placement on partial page and exact page boundary
+  const partialWithAdd = paginateDials([1, 2, 3, { __isAddTile: true }], { columns: 4, rows: 3 }, 0);
+  assert.equal(partialWithAdd.totalPages, 1);
+  assert.equal(partialWithAdd.items[3].__isAddTile, true);
+
+  const exactFullWithAdd = paginateDials(
+    [...Array.from({ length: 12 }, (_, i) => i), { __isAddTile: true }],
+    { columns: 4, rows: 3 },
+    1
+  );
+  assert.equal(exactFullWithAdd.totalPages, 2);
+  assert.equal(exactFullWithAdd.items.length, 1);
+  assert.equal(exactFullWithAdd.items[0].__isAddTile, true);
 });
 
 test('validateAndNormalizeState clamps custom layout settings', () => {
@@ -221,4 +242,53 @@ test('manifest.json, icons, and newtab.html references are valid', () => {
   assert.ok(html.includes('src="src/app.js"'));
   assert.ok(html.includes('href="styles/main.css"'));
   assert.ok(html.includes('href="styles/themes.css"'));
+  assert.ok(html.includes('href="about.html"'));
+
+  const aboutHtml = fs.readFileSync(path.join(ROOT, 'about.html'), 'utf8');
+  assert.ok(aboutHtml.includes('Enihmatek. Inc@Gmail.com'));
+  assert.ok(
+    aboutHtml.includes(
+      'https://lh3.googleusercontent.com/a/ACg8ocKts2pNkRMweVCcXrkR6G0L9LOkY0Hz7seeiph7DHHXZDi7RUsX=s360-c-no'
+    )
+  );
+  assert.ok(aboutHtml.includes('https://github.com/IHKodifier/koolSpeedDial'));
+  assert.ok(aboutHtml.includes('src="src/about.js"'));
+});
+
+test('folder-ops supports full CRUD, safe deletion with reassignment, and bulk dial moves', () => {
+  const state = createDefaultState();
+  const initialCount = state.folders.length;
+
+  // Create
+  const created = createFolderInState(state, '  Reading  ');
+  assert.ok(created);
+  assert.equal(created.name, 'Reading');
+  assert.equal(state.folders.length, initialCount + 1);
+
+  // Rename
+  assert.equal(renameFolderInState(state, created.id, 'Articles'), true);
+  assert.equal(state.folders.find((f) => f.id === created.id).name, 'Articles');
+
+  // Reorder
+  const lastIdx = state.folders.length - 1;
+  assert.equal(moveFolderInState(state, lastIdx, -1), true);
+  assert.equal(state.folders[lastIdx - 1].id, created.id);
+
+  // Bulk assign dials
+  const targetDialIds = state.dials.slice(0, 2).map((d) => d.id);
+  const moved = assignDialsToFolder(state, targetDialIds, created.id);
+  assert.equal(moved.movedCount, 2);
+  assert.equal(state.dials[0].folderId, created.id);
+  assert.equal(state.dials[1].folderId, created.id);
+
+  // Reject invalid folder id
+  assert.equal(assignDialsToFolder(state, targetDialIds, 'f_nonexistent').movedCount, 0);
+
+  // Delete with reassignment to f_work
+  state.settings.activeFolderId = created.id;
+  const delRes = deleteFolderInState(state, created.id, 'f_work');
+  assert.equal(delRes.deleted, true);
+  assert.equal(delRes.movedCount, 2);
+  assert.equal(state.dials[0].folderId, 'f_work');
+  assert.equal(state.settings.activeFolderId, 'all');
 });

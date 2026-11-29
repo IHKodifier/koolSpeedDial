@@ -13,7 +13,14 @@ import {
   saveToSync,
   validateAndNormalizeState
 } from './sync-store.js';
-import { getBrandGradient } from './thumbnails.js';
+import {
+  assignDialsToFolder,
+  createFolderInState,
+  deleteFolderInState,
+  moveFolderInState,
+  renameFolderInState
+} from './folder-ops.js';
+import { getBrandGradient, getFaviconUrl, getHostname } from './thumbnails.js';
 import { SIZE_CONFIG } from './wall-layout.js';
 import {
   applyThemeAndBackground,
@@ -34,7 +41,12 @@ const uiState = {
   searchQuery: '',
   pageIndex: 0,
   editingDialId: null,
-  activeBgCategory: 'Classic'
+  activeBgCategory: 'Classic',
+  orgFilter: 'all',
+  orgSearch: '',
+  orgSelectedIds: new Set(),
+  orgRenamingFolderId: null,
+  orgDeletingFolderId: null
 };
 
 const chromeApi = globalThis.chrome;
@@ -66,11 +78,17 @@ function renderAll() {
       persistState({ sync: true });
       renderAll();
     },
-    onCreateFolderQuick: () => {
-      openFolderModal();
-      document.getElementById('folder-new-name')?.focus();
-    },
-    onFolderContextMenu: (e, folderId) => openFolderContextMenu(e, folderId)
+    onCreateFolderQuick: () => openFolderModal({ focusNew: true }),
+    onFolderContextMenu: (e, folderId) => openFolderContextMenu(e, folderId),
+    onDropDialOnFolder: (dialId, folderId) => {
+      const { movedCount } = assignDialsToFolder(appState, [dialId], folderId);
+      if (movedCount > 0) {
+        const folder = appState.folders.find((f) => f.id === folderId);
+        persistState({ sync: true });
+        renderAll();
+        showToast(`Moved dial to "${folder?.name || 'Folder'}".`);
+      }
+    }
   });
 
   const editToolbar = document.getElementById('edit-toolbar');
@@ -336,112 +354,422 @@ function reorderDials(draggedId, targetId) {
 }
 
 // ============================================================
-// Folder CRUD
+// Folder CRUD & Dial Organizer
 // ============================================================
-function openFolderModal() {
-  renderFolderManageList();
+function openFolderModal({ focusNew = false, renameFolderId = null, filter = null } = {}) {
+  uiState.orgDeletingFolderId = null;
+  uiState.orgRenamingFolderId = renameFolderId;
+  if (filter !== null) {
+    uiState.orgFilter = filter;
+  } else if (
+    uiState.orgFilter !== 'all' &&
+    uiState.orgFilter !== 'unassigned' &&
+    !appState.folders.some((f) => f.id === uiState.orgFilter)
+  ) {
+    uiState.orgFilter = 'all';
+  }
+  renderFolderOrganizer();
   document.getElementById('folder-modal')?.classList.remove('hidden');
+  if (renameFolderId) {
+    document.querySelector('.folder-inline-edit input')?.focus();
+    document.querySelector('.folder-inline-edit input')?.select();
+  } else if (focusNew) {
+    document.getElementById('folder-new-name')?.focus();
+  }
 }
 
-function renderFolderManageList() {
-  const list = document.getElementById('folder-manage-list');
-  if (!list) return;
-  list.replaceChildren();
-
-  appState.folders.forEach((folder, idx) => {
-    const li = document.createElement('li');
-    li.className = 'folder-manage-item';
-
-    const nameSpan = document.createElement('span');
-    nameSpan.className = 'folder-manage-name';
-    nameSpan.textContent = folder.name;
-
-    const actions = document.createElement('div');
-    actions.className = 'folder-manage-actions';
-
-    const upBtn = document.createElement('button');
-    upBtn.type = 'button';
-    upBtn.className = 'pill-btn pill-compact';
-    upBtn.textContent = '↑';
-    upBtn.disabled = idx === 0;
-    upBtn.addEventListener('click', () => moveFolder(idx, -1));
-
-    const downBtn = document.createElement('button');
-    downBtn.type = 'button';
-    downBtn.className = 'pill-btn pill-compact';
-    downBtn.textContent = '↓';
-    downBtn.disabled = idx === appState.folders.length - 1;
-    downBtn.addEventListener('click', () => moveFolder(idx, 1));
-
-    const renameBtn = document.createElement('button');
-    renameBtn.type = 'button';
-    renameBtn.className = 'pill-btn pill-compact';
-    renameBtn.textContent = 'Rename';
-    renameBtn.addEventListener('click', () => renameFolder(folder.id));
-
-    const delBtn = document.createElement('button');
-    delBtn.type = 'button';
-    delBtn.className = 'pill-btn pill-compact pill-danger';
-    delBtn.textContent = 'Delete';
-    delBtn.addEventListener('click', () => deleteFolder(folder.id));
-
-    actions.append(upBtn, downBtn, renameBtn, delBtn);
-    li.append(nameSpan, actions);
-    list.appendChild(li);
+function getOrganizerFilteredDials() {
+  const q = uiState.orgSearch.trim().toLowerCase();
+  return appState.dials.filter((d) => {
+    if (uiState.orgFilter === 'unassigned' && d.folderId) return false;
+    if (
+      uiState.orgFilter !== 'all' &&
+      uiState.orgFilter !== 'unassigned' &&
+      d.folderId !== uiState.orgFilter
+    ) {
+      return false;
+    }
+    if (!q) return true;
+    return d.title.toLowerCase().includes(q) || d.url.toLowerCase().includes(q);
   });
 }
 
+function handleOrganizerDrop(draggedDialId, targetFolderId) {
+  const idsToMove =
+    uiState.orgSelectedIds.has(draggedDialId) && uiState.orgSelectedIds.size > 1
+      ? Array.from(uiState.orgSelectedIds)
+      : [draggedDialId];
+  const { movedCount } = assignDialsToFolder(appState, idsToMove, targetFolderId);
+  if (movedCount > 0) {
+    persistState({ sync: true });
+    renderFolderOrganizer();
+    renderAll();
+    const targetName = targetFolderId
+      ? appState.folders.find((f) => f.id === targetFolderId)?.name || 'Folder'
+      : 'Unassigned';
+    showToast(`Moved ${movedCount} dial${movedCount === 1 ? '' : 's'} to ${targetName}.`);
+  }
+}
+
+function wireFolderDropTarget(el, targetFolderId) {
+  el.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    el.classList.add('drag-over');
+  });
+  el.addEventListener('dragleave', () => {
+    el.classList.remove('drag-over');
+  });
+  el.addEventListener('drop', (e) => {
+    e.preventDefault();
+    el.classList.remove('drag-over');
+    const dialId = e.dataTransfer.getData('text/plain');
+    if (dialId) handleOrganizerDrop(dialId, targetFolderId);
+  });
+}
+
+function renderFolderOrganizer() {
+  const counts = new Map();
+  let unassignedCount = 0;
+  for (const d of appState.dials) {
+    if (!d.folderId) unassignedCount += 1;
+    else counts.set(d.folderId, (counts.get(d.folderId) || 0) + 1);
+  }
+
+  const allBtn = document.getElementById('org-filter-all');
+  const unBtn = document.getElementById('org-filter-unassigned');
+  const allCountEl = document.getElementById('org-count-all');
+  const unCountEl = document.getElementById('org-count-unassigned');
+  if (allCountEl) allCountEl.textContent = String(appState.dials.length);
+  if (unCountEl) unCountEl.textContent = String(unassignedCount);
+  allBtn?.classList.toggle('active', uiState.orgFilter === 'all');
+  unBtn?.classList.toggle('active', uiState.orgFilter === 'unassigned');
+
+  const list = document.getElementById('folder-manage-list');
+  if (list) {
+    list.replaceChildren();
+    appState.folders.forEach((folder, idx) => {
+      const li = document.createElement('li');
+      li.className = `folder-manage-item${uiState.orgFilter === folder.id ? ' active' : ''}`;
+      wireFolderDropTarget(li, folder.id);
+
+      const row = document.createElement('div');
+      row.className = 'folder-manage-row';
+
+      const selectBtn = document.createElement('button');
+      selectBtn.type = 'button';
+      selectBtn.className = 'folder-select-btn';
+      const nameSpan = document.createElement('span');
+      nameSpan.className = 'folder-select-name';
+      nameSpan.textContent = folder.name;
+      const badge = document.createElement('span');
+      badge.className = 'folder-count-badge';
+      badge.textContent = String(counts.get(folder.id) || 0);
+      selectBtn.append(nameSpan, badge);
+      selectBtn.addEventListener('click', () => {
+        uiState.orgFilter = folder.id;
+        uiState.orgSelectedIds.clear();
+        renderFolderOrganizer();
+      });
+
+      const actions = document.createElement('div');
+      actions.className = 'folder-manage-actions';
+
+      const upBtn = document.createElement('button');
+      upBtn.type = 'button';
+      upBtn.className = 'pill-btn folder-icon-btn';
+      upBtn.textContent = '↑';
+      upBtn.title = 'Move Up';
+      upBtn.disabled = idx === 0;
+      upBtn.addEventListener('click', () => moveFolder(idx, -1));
+
+      const downBtn = document.createElement('button');
+      downBtn.type = 'button';
+      downBtn.className = 'pill-btn folder-icon-btn';
+      downBtn.textContent = '↓';
+      downBtn.title = 'Move Down';
+      downBtn.disabled = idx === appState.folders.length - 1;
+      downBtn.addEventListener('click', () => moveFolder(idx, 1));
+
+      const renameBtn = document.createElement('button');
+      renameBtn.type = 'button';
+      renameBtn.className = 'pill-btn folder-icon-btn';
+      renameBtn.textContent = '✎';
+      renameBtn.title = 'Rename Folder';
+      renameBtn.addEventListener('click', () => {
+        uiState.orgDeletingFolderId = null;
+        uiState.orgRenamingFolderId = folder.id;
+        renderFolderOrganizer();
+        document.querySelector('.folder-inline-edit input')?.focus();
+        document.querySelector('.folder-inline-edit input')?.select();
+      });
+
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'pill-btn pill-danger folder-icon-btn';
+      delBtn.textContent = '✕';
+      delBtn.title = 'Delete Folder';
+      delBtn.addEventListener('click', () => {
+        const folderDialCount = counts.get(folder.id) || 0;
+        if (folderDialCount === 0) {
+          deleteFolder(folder.id, '');
+        } else {
+          uiState.orgRenamingFolderId = null;
+          uiState.orgDeletingFolderId =
+            uiState.orgDeletingFolderId === folder.id ? null : folder.id;
+          renderFolderOrganizer();
+        }
+      });
+
+      actions.append(upBtn, downBtn, renameBtn, delBtn);
+      row.append(selectBtn, actions);
+      li.appendChild(row);
+
+      if (uiState.orgRenamingFolderId === folder.id) {
+        const editForm = document.createElement('form');
+        editForm.className = 'folder-inline-edit';
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.maxLength = 40;
+        input.value = folder.name;
+        input.required = true;
+        input.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape') {
+            e.stopPropagation();
+            uiState.orgRenamingFolderId = null;
+            renderFolderOrganizer();
+          }
+        });
+        const saveBtn = document.createElement('button');
+        saveBtn.type = 'submit';
+        saveBtn.className = 'pill-btn pill-primary folder-icon-btn';
+        saveBtn.textContent = 'Save';
+        const cancelBtn = document.createElement('button');
+        cancelBtn.type = 'button';
+        cancelBtn.className = 'pill-btn folder-icon-btn';
+        cancelBtn.textContent = 'Cancel';
+        cancelBtn.addEventListener('click', () => {
+          uiState.orgRenamingFolderId = null;
+          renderFolderOrganizer();
+        });
+        editForm.addEventListener('submit', (e) => {
+          e.preventDefault();
+          if (renameFolderInState(appState, folder.id, input.value)) {
+            uiState.orgRenamingFolderId = null;
+            persistState({ sync: true });
+            renderFolderOrganizer();
+            renderAll();
+            showToast('Folder renamed.');
+          }
+        });
+        editForm.append(input, saveBtn, cancelBtn);
+        li.appendChild(editForm);
+      }
+
+      if (uiState.orgDeletingFolderId === folder.id) {
+        const confirmBox = document.createElement('div');
+        confirmBox.className = 'folder-delete-confirm';
+        const msg = document.createElement('span');
+        msg.className = 'folder-delete-msg';
+        const n = counts.get(folder.id) || 0;
+        msg.textContent = `Move ${n} dial${n === 1 ? '' : 's'} to:`;
+
+        const destSelect = document.createElement('select');
+        const unOpt = document.createElement('option');
+        unOpt.value = '';
+        unOpt.textContent = 'Unassigned (All only)';
+        destSelect.appendChild(unOpt);
+        for (const other of appState.folders) {
+          if (other.id === folder.id) continue;
+          const opt = document.createElement('option');
+          opt.value = other.id;
+          opt.textContent = other.name;
+          destSelect.appendChild(opt);
+        }
+
+        const confirmBtn = document.createElement('button');
+        confirmBtn.type = 'button';
+        confirmBtn.className = 'pill-btn pill-danger folder-icon-btn';
+        confirmBtn.textContent = 'Delete';
+        confirmBtn.addEventListener('click', () => deleteFolder(folder.id, destSelect.value));
+
+        const cancelBtn = document.createElement('button');
+        cancelBtn.type = 'button';
+        cancelBtn.className = 'pill-btn folder-icon-btn';
+        cancelBtn.textContent = 'Cancel';
+        cancelBtn.addEventListener('click', () => {
+          uiState.orgDeletingFolderId = null;
+          renderFolderOrganizer();
+        });
+
+        confirmBox.append(msg, destSelect, confirmBtn, cancelBtn);
+        li.appendChild(confirmBox);
+      }
+
+      list.appendChild(li);
+    });
+  }
+
+  // Right Pane: Dials list
+  const paneTitle = document.getElementById('org-pane-title');
+  if (paneTitle) {
+    if (uiState.orgFilter === 'all') paneTitle.textContent = 'All Dials';
+    else if (uiState.orgFilter === 'unassigned') paneTitle.textContent = 'Unassigned Dials';
+    else {
+      const f = appState.folders.find((item) => item.id === uiState.orgFilter);
+      paneTitle.textContent = f ? f.name : 'All Dials';
+    }
+  }
+
+  const bulkSelect = document.getElementById('org-bulk-folder');
+  if (bulkSelect) {
+    const prev = bulkSelect.value;
+    bulkSelect.replaceChildren();
+    const unOpt = document.createElement('option');
+    unOpt.value = '';
+    unOpt.textContent = 'Unassigned (All only)';
+    bulkSelect.appendChild(unOpt);
+    for (const f of appState.folders) {
+      const opt = document.createElement('option');
+      opt.value = f.id;
+      opt.textContent = f.name;
+      bulkSelect.appendChild(opt);
+    }
+    if (prev && (prev === '' || appState.folders.some((f) => f.id === prev))) {
+      bulkSelect.value = prev;
+    }
+  }
+
+  const filteredDials = getOrganizerFilteredDials();
+  const visibleIds = new Set(filteredDials.map((d) => d.id));
+  for (const id of Array.from(uiState.orgSelectedIds)) {
+    if (!visibleIds.has(id)) uiState.orgSelectedIds.delete(id);
+  }
+
+  const selectAllEl = document.getElementById('org-select-all');
+  const selectedCountEl = document.getElementById('org-selected-count');
+  if (selectAllEl) {
+    selectAllEl.checked =
+      filteredDials.length > 0 && uiState.orgSelectedIds.size === filteredDials.length;
+    selectAllEl.indeterminate =
+      uiState.orgSelectedIds.size > 0 && uiState.orgSelectedIds.size < filteredDials.length;
+  }
+  if (selectedCountEl) {
+    selectedCountEl.textContent = `${uiState.orgSelectedIds.size} selected`;
+  }
+
+  const dialListEl = document.getElementById('org-dial-list');
+  if (dialListEl) {
+    dialListEl.replaceChildren();
+    if (filteredDials.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'org-empty-msg';
+      empty.textContent = 'No dials match this folder or filter.';
+      dialListEl.appendChild(empty);
+    } else {
+      for (const dial of filteredDials) {
+        const row = document.createElement('div');
+        row.className = 'org-dial-row';
+        row.draggable = true;
+        row.addEventListener('dragstart', (e) => {
+          row.classList.add('dragging');
+          e.dataTransfer.effectAllowed = 'move';
+          e.dataTransfer.setData('text/plain', dial.id);
+        });
+        row.addEventListener('dragend', () => row.classList.remove('dragging'));
+
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.checked = uiState.orgSelectedIds.has(dial.id);
+        cb.addEventListener('change', () => {
+          if (cb.checked) uiState.orgSelectedIds.add(dial.id);
+          else uiState.orgSelectedIds.delete(dial.id);
+          renderFolderOrganizer();
+        });
+
+        const grip = document.createElement('span');
+        grip.className = 'org-dial-grip';
+        grip.textContent = '⋮⋮';
+
+        const iconUrl = getFaviconUrl(dial.url);
+        const icon = document.createElement('img');
+        icon.className = 'org-dial-favicon';
+        icon.alt = '';
+        if (iconUrl) icon.src = iconUrl;
+        icon.addEventListener('error', () => {
+          icon.style.visibility = 'hidden';
+        });
+
+        const info = document.createElement('div');
+        info.className = 'org-dial-info';
+        const t = document.createElement('span');
+        t.className = 'org-dial-title';
+        t.textContent = dial.title;
+        const h = document.createElement('span');
+        h.className = 'org-dial-host';
+        h.textContent = getHostname(dial.url) || dial.url;
+        info.append(t, h);
+
+        const sel = document.createElement('select');
+        sel.className = 'org-dial-folder-select';
+        sel.setAttribute('aria-label', `Folder for ${dial.title}`);
+        const unOpt = document.createElement('option');
+        unOpt.value = '';
+        unOpt.textContent = 'Unassigned';
+        sel.appendChild(unOpt);
+        for (const f of appState.folders) {
+          const opt = document.createElement('option');
+          opt.value = f.id;
+          opt.textContent = f.name;
+          sel.appendChild(opt);
+        }
+        sel.value = dial.folderId || '';
+        sel.addEventListener('change', () => {
+          assignDialsToFolder(appState, [dial.id], sel.value);
+          persistState({ sync: true });
+          renderFolderOrganizer();
+          renderAll();
+        });
+
+        row.append(cb, grip, icon, info, sel);
+        dialListEl.appendChild(row);
+      }
+    }
+  }
+}
+
 function createFolder(name) {
-  const clean = name.trim().slice(0, 40);
-  if (!clean) return null;
-  const folder = { id: generateId('f'), name: clean, order: appState.folders.length };
-  appState.folders.push(folder);
+  const folder = createFolderInState(appState, name);
+  if (!folder) return null;
   persistState({ sync: true });
-  renderFolderManageList();
+  renderFolderOrganizer();
   renderAll();
   return folder;
 }
 
-function renameFolder(folderId) {
-  const folder = appState.folders.find((f) => f.id === folderId);
-  if (!folder) return;
-  const nextName = prompt('Rename folder:', folder.name);
-  if (nextName && nextName.trim()) {
-    folder.name = nextName.trim().slice(0, 40);
-    persistState({ sync: true });
-    renderFolderManageList();
-    renderAll();
-  }
-}
-
 function moveFolder(index, delta) {
-  const targetIdx = index + delta;
-  if (targetIdx < 0 || targetIdx >= appState.folders.length) return;
-  const [item] = appState.folders.splice(index, 1);
-  appState.folders.splice(targetIdx, 0, item);
-  appState.folders.forEach((f, idx) => {
-    f.order = idx;
-  });
+  if (!moveFolderInState(appState, index, delta)) return;
   persistState({ sync: true });
-  renderFolderManageList();
+  renderFolderOrganizer();
   renderAll();
 }
 
-function deleteFolder(folderId) {
-  appState.folders = appState.folders.filter((f) => f.id !== folderId);
-  appState.folders.forEach((f, idx) => {
-    f.order = idx;
-  });
-  appState.dials.forEach((d) => {
-    if (d.folderId === folderId) d.folderId = '';
-  });
-  if (appState.settings.activeFolderId === folderId) {
-    appState.settings.activeFolderId = 'all';
-  }
+function deleteFolder(folderId, reassignFolderId = '') {
+  const { deleted, movedCount } = deleteFolderInState(appState, folderId, reassignFolderId);
+  if (!deleted) return;
+  uiState.orgDeletingFolderId = null;
+  if (uiState.orgFilter === folderId) uiState.orgFilter = 'all';
   persistState({ sync: true });
-  renderFolderManageList();
+  renderFolderOrganizer();
   renderAll();
-  showToast('Folder deleted. Dials remain in All.');
+  const destName = reassignFolderId
+    ? appState.folders.find((f) => f.id === reassignFolderId)?.name || 'folder'
+    : 'All';
+  showToast(
+    movedCount > 0
+      ? `Folder deleted. ${movedCount} dial${movedCount === 1 ? '' : 's'} moved to ${destName}.`
+      : 'Folder deleted.'
+  );
 }
 
 // ============================================================
@@ -584,19 +912,36 @@ function openFolderContextMenu(e, folderId) {
     menu.appendChild(btn);
   };
 
-  addItem('Rename Folder', () => renameFolder(folderId));
-  addItem('Delete Folder', () => deleteFolder(folderId), true);
+  addItem('Manage & Reorganize', () => openFolderModal({ filter: folderId }));
+  addItem('Rename Folder', () => openFolderModal({ renameFolderId: folderId }));
+  addItem('Delete Folder', () => openFolderModal({ filter: folderId }), true);
   positionContextMenu(menu, e.clientX, e.clientY);
 }
 
 // ============================================================
 // Search & Modals
 // ============================================================
+function openSearch() {
+  const pill = document.getElementById('search-pill');
+  const input = document.getElementById('search-input');
+  pill?.classList.add('expanded');
+  input?.focus();
+  input?.select();
+}
+
+function collapseSearch() {
+  const pill = document.getElementById('search-pill');
+  const input = document.getElementById('search-input');
+  pill?.classList.remove('expanded');
+  input?.blur();
+}
+
 function clearSearch() {
   uiState.searchQuery = '';
   const input = document.getElementById('search-input');
   if (input) input.value = '';
   document.getElementById('search-clear')?.classList.add('hidden');
+  collapseSearch();
   uiState.pageIndex = 0;
   renderAll();
 }
@@ -678,8 +1023,9 @@ function bindEvents() {
     renderAll();
   });
   document.getElementById('btn-add-dial')?.addEventListener('click', () => openDialModal(null));
+  document.getElementById('btn-folders')?.addEventListener('click', () => openFolderModal());
   document.getElementById('toolbar-add-dial')?.addEventListener('click', () => openDialModal(null));
-  document.getElementById('toolbar-manage-folders')?.addEventListener('click', openFolderModal);
+  document.getElementById('toolbar-manage-folders')?.addEventListener('click', () => openFolderModal());
   document.getElementById('btn-backgrounds')?.addEventListener('click', openBgModal);
 
   document.getElementById('btn-theme-toggle')?.addEventListener('click', () => {
@@ -750,6 +1096,10 @@ function bindEvents() {
     persistState({ sync: true });
     renderAll();
   });
+  document.getElementById('settings-open-folders')?.addEventListener('click', () => {
+    document.getElementById('settings-modal')?.classList.add('hidden');
+    openFolderModal();
+  });
   document.getElementById('settings-open-bg')?.addEventListener('click', () => {
     document.getElementById('settings-modal')?.classList.add('hidden');
     openBgModal();
@@ -770,8 +1120,30 @@ function bindEvents() {
   });
 
   // Search
+  const searchPill = document.getElementById('search-pill');
+  const searchToggle = document.getElementById('search-toggle');
   const searchInput = document.getElementById('search-input');
   const searchClear = document.getElementById('search-clear');
+
+  searchToggle?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const isExpanded = searchPill?.classList.contains('expanded');
+    if (isExpanded && !searchInput?.value.trim()) {
+      collapseSearch();
+    } else {
+      openSearch();
+    }
+  });
+  searchPill?.addEventListener('click', () => {
+    if (!searchPill.classList.contains('expanded')) openSearch();
+  });
+  searchInput?.addEventListener('blur', () => {
+    setTimeout(() => {
+      if (!searchInput.value.trim() && !searchPill?.contains(document.activeElement)) {
+        collapseSearch();
+      }
+    }, 120);
+  });
   searchInput?.addEventListener('input', () => {
     uiState.searchQuery = searchInput.value;
     uiState.pageIndex = 0;
@@ -792,8 +1164,7 @@ function bindEvents() {
     const isTyping = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
     if ((e.key === '/' && !isTyping) || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k')) {
       e.preventDefault();
-      searchInput?.focus();
-      searchInput?.select();
+      openSearch();
     } else if (e.key === 'Escape') {
       const anyModalOpen = Array.from(document.querySelectorAll('.modal-backdrop')).some(
         (m) => !m.classList.contains('hidden')
@@ -802,6 +1173,8 @@ function bindEvents() {
         closeAllModals();
       } else if (uiState.searchQuery) {
         clearSearch();
+      } else if (searchPill?.classList.contains('expanded')) {
+        collapseSearch();
       } else if (uiState.isEditing) {
         uiState.isEditing = false;
         renderAll();
@@ -829,7 +1202,7 @@ function bindEvents() {
     }
   });
 
-  // Folder create form
+  // Folder create & organizer controls
   document.getElementById('folder-create-form')?.addEventListener('submit', (e) => {
     e.preventDefault();
     const input = document.getElementById('folder-new-name');
@@ -837,6 +1210,47 @@ function bindEvents() {
       createFolder(input.value);
       input.value = '';
     }
+  });
+  document.getElementById('org-filter-all')?.addEventListener('click', () => {
+    uiState.orgFilter = 'all';
+    uiState.orgSelectedIds.clear();
+    renderFolderOrganizer();
+  });
+  const unFilterBtn = document.getElementById('org-filter-unassigned');
+  if (unFilterBtn) {
+    unFilterBtn.addEventListener('click', () => {
+      uiState.orgFilter = 'unassigned';
+      uiState.orgSelectedIds.clear();
+      renderFolderOrganizer();
+    });
+    wireFolderDropTarget(unFilterBtn, '');
+  }
+  document.getElementById('org-dial-search')?.addEventListener('input', (e) => {
+    uiState.orgSearch = e.target.value;
+    renderFolderOrganizer();
+  });
+  document.getElementById('org-select-all')?.addEventListener('change', (e) => {
+    const filtered = getOrganizerFilteredDials();
+    if (e.target.checked) filtered.forEach((d) => uiState.orgSelectedIds.add(d.id));
+    else uiState.orgSelectedIds.clear();
+    renderFolderOrganizer();
+  });
+  document.getElementById('org-bulk-move')?.addEventListener('click', () => {
+    const ids = Array.from(uiState.orgSelectedIds);
+    if (!ids.length) {
+      showToast('Select at least one dial first.', 'error');
+      return;
+    }
+    const targetFolderId = document.getElementById('org-bulk-folder')?.value || '';
+    const { movedCount } = assignDialsToFolder(appState, ids, targetFolderId);
+    uiState.orgSelectedIds.clear();
+    persistState({ sync: true });
+    renderFolderOrganizer();
+    renderAll();
+    const targetName = targetFolderId
+      ? appState.folders.find((f) => f.id === targetFolderId)?.name || 'Folder'
+      : 'Unassigned';
+    showToast(`Moved ${movedCount} dial${movedCount === 1 ? '' : 's'} to ${targetName}.`);
   });
 
   // Background modal controls

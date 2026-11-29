@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en" data-theme="modern">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>About — Kool Speed Dial</title>
+  <link rel="icon" type="image/png" href="icons/icon48.png" />
+  <link rel="stylesheet" href="styles/main.css" />
+  <link rel="stylesheet" href="styles/themes.css" />
+</head>
+<body>
+  <div id="bg-layer" aria-hidden="true"></div>
+  <div id="bg-scrim" aria-hidden="true"></div>
+  <div id="stage-floor" aria-hidden="true"></div>
+
+  <main class="about-shell">
+    <section class="about-card" aria-labelledby="about-title">
+      <div class="about-topbar">
+        <a href="newtab.html" class="pill-btn pill-compact">← Back to Speed Dial</a>
+        <span class="about-version-pill">v1.0.0</span>
+      </div>
+
+      <header class="about-app-header">
+        <img src="icons/icon128.png" alt="Kool Speed Dial icon" class="about-app-icon" />
+        <div>
+          <h1 id="about-title">Kool Speed Dial</h1>
+          <p class="about-tagline">
+            Apple Safari–inspired 3D curved Top Sites New Tab page with folders, quick search, curated backgrounds, and Chrome profile sync.
+          </p>
+        </div>
+      </header>
+
+      <div class="about-author-card">
+        <div class="about-avatar-wrap">
+          <img
+            id="about-avatar"
+            class="about-avatar"
+            src="https://lh3.googleusercontent.com/a/ACg8ocKts2pNkRMweVCcXrkR6G0L9LOkY0Hz7seeiph7DHHXZDi7RUsX=s360-c-no"
+            alt="Author portrait"
+            referrerpolicy="no-referrer"
+          />
+          <div id="about-avatar-fallback" class="about-avatar-fallback hidden" aria-hidden="true">EN</div>
+        </div>
+
+        <div class="about-author-meta">
+          <span class="about-label">Author</span>
+          <div class="about-author-row">
+            <span id="about-author-email" class="about-author-email">Enihmatek. Inc@Gmail.com</span>
+            <button type="button" id="btn-copy-email" class="pill-btn pill-compact">Copy</button>
+          </div>
+        </div>
+      </div>
+
+      <a
+        href="https://github.com/IHKodifier/koolSpeedDial"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="about-github-link"
+      >
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M12 0.5C5.37 0.5 0 5.87 0 12.5c0 5.31 3.435 9.8 8.205 11.385.6.105.82-.26.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61-.546-1.386-1.333-1.755-1.333-1.755-1.089-.744.083-.729.083-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.418-1.305.762-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.468-2.381 1.235-3.22-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.3 1.23a11.5 11.5 0 0 1 3.005-.404c1.02.005 2.047.138 3.005.404 2.29-1.552 3.297-1.23 3.297-1.23.653 1.652.242 2.873.118 3.176.769.839 1.233 1.91 1.233 3.22 0 4.61-2.807 5.625-5.479 5.921.43.372.815 1.102.815 2.222 0 1.606-.014 2.898-.014 3.293 0 .319.216.688.825.572C20.565 22.295 24 17.805 24 12.5 24 5.87 18.627 0.5 12 0.5z"></path>
+        </svg>
+        <div class="about-github-text">
+          <span class="about-github-title">View Source on GitHub</span>
+          <span class="about-github-url">https://github.com/IHKodifier/koolSpeedDial</span>
+        </div>
+        <span class="about-github-arrow" aria-hidden="true">↗</span>
+      </a>
+    </section>
+  </main>
+
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <script type="module" src="src/about.js"></script>
+</body>
+</html>

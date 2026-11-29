@@ -29,6 +29,13 @@
             <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
           </svg>
         </button>
+        <a href="about.html" id="btn-about" class="pill-btn icon-cog-btn" aria-label="About Kool Speed Dial" title="About Kool Speed Dial">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"></circle>
+            <line x1="12" y1="16" x2="12" y2="12"></line>
+            <line x1="12" y1="8" x2="12.01" y2="8"></line>
+          </svg>
+        </a>
       </div>
     </header>
 
@@ -76,6 +83,7 @@
       <div class="bottom-left">
         <button type="button" id="btn-edit" class="pill-btn">Edit</button>
         <button type="button" id="btn-add-dial" class="pill-btn" title="Add Speed Dial">+ Add</button>
+        <button type="button" id="btn-folders" class="pill-btn" title="Manage Folders &amp; Reorganize Dials">Folders</button>
         <button type="button" id="btn-backgrounds" class="pill-btn" title="Choose Background">Backgrounds</button>
         <button type="button" id="btn-theme-toggle" class="pill-btn" title="Switch Visual Style">
           <span id="theme-toggle-label">Modern Glass</span>
@@ -83,8 +91,13 @@
         <button type="button" id="btn-sync" class="pill-btn" title="Backup & Restore">Sync</button>
       </div>
       <div class="bottom-right">
-        <div class="search-pill">
-          <span class="search-icon" aria-hidden="true">⌕</span>
+        <div class="search-pill" id="search-pill">
+          <button type="button" id="search-toggle" class="search-icon-btn" aria-label="Search Dials" title="Search Dials ( / )">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="7"></circle>
+              <line x1="20" y1="20" x2="16.65" y2="16.65"></line>
+            </svg>
+          </button>
           <input
             type="search"
             id="search-input"
@@ -158,20 +171,56 @@
     </div>
   </div>
 
-  <!-- Folder Manager Modal -->
+  <!-- Folder Manager & Dial Organizer Modal -->
   <div id="folder-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="folder-modal-title">
-    <div class="modal-card">
+    <div class="modal-card modal-organizer">
       <div class="modal-header">
-        <h2 id="folder-modal-title">Manage Folders</h2>
+        <h2 id="folder-modal-title">Folders &amp; Dial Organizer</h2>
         <button type="button" class="modal-close" data-close-modal="folder-modal" aria-label="Close">✕</button>
       </div>
-      <div class="modal-body">
-        <form id="folder-create-form" class="inline-create-form">
-          <input type="text" id="folder-new-name" placeholder="New folder name..." maxlength="40" required />
-          <button type="submit" class="pill-btn pill-primary">Add Folder</button>
-        </form>
-        <ul id="folder-manage-list" class="folder-manage-list"></ul>
-        <p class="hint-text">Deleting a folder moves its dials back to All without deleting them.</p>
+      <div class="modal-body organizer-body">
+        <div class="organizer-layout">
+          <aside class="org-folders-pane" aria-label="Folders">
+            <form id="folder-create-form" class="inline-create-form">
+              <input type="text" id="folder-new-name" placeholder="New folder name..." maxlength="40" required />
+              <button type="submit" class="pill-btn pill-primary pill-compact">Add</button>
+            </form>
+
+            <div class="org-smart-filters">
+              <button type="button" id="org-filter-all" class="org-smart-item active">
+                <span>All Dials</span>
+                <span class="folder-count-badge" id="org-count-all">0</span>
+              </button>
+              <button type="button" id="org-filter-unassigned" class="org-smart-item" title="Drop dials here to unassign from folders">
+                <span>Unassigned</span>
+                <span class="folder-count-badge" id="org-count-unassigned">0</span>
+              </button>
+            </div>
+
+            <ul id="folder-manage-list" class="folder-manage-list"></ul>
+            <p class="hint-text">Drag dials onto any folder on the left or use the folder dropdowns on the right to reorganize quickly.</p>
+          </aside>
+
+          <section class="org-dials-pane" aria-label="Dials in selected folder">
+            <div class="org-dials-header">
+              <h3 id="org-pane-title" class="org-pane-title">All Dials</h3>
+              <input type="search" id="org-dial-search" class="org-dial-search" placeholder="Filter dials..." autocomplete="off" />
+            </div>
+
+            <div class="org-bulk-bar">
+              <label class="org-select-all-label">
+                <input type="checkbox" id="org-select-all" />
+                <span id="org-selected-count">0 selected</span>
+              </label>
+              <div class="org-bulk-actions">
+                <select id="org-bulk-folder" aria-label="Target folder for selected dials"></select>
+                <button type="button" id="org-bulk-move" class="pill-btn pill-compact pill-primary">Move Selected</button>
+              </div>
+            </div>
+
+            <div id="org-dial-list" class="org-dial-list"></div>
+          </section>
+        </div>
       </div>
     </div>
   </div>
@@ -332,8 +381,10 @@
 
         <div class="modal-footer">
           <div class="edit-group">
+            <button type="button" id="settings-open-folders" class="pill-btn pill-compact">Folders</button>
             <button type="button" id="settings-open-bg" class="pill-btn pill-compact">Backgrounds</button>
             <button type="button" id="settings-open-sync" class="pill-btn pill-compact">Sync &amp; Backup</button>
+            <a href="about.html" class="pill-btn pill-compact">About</a>
           </div>
           <button type="button" class="pill-btn pill-primary" data-close-modal="settings-modal">Done</button>
         </div>

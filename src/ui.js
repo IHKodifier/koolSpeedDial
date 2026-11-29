@@ -67,23 +67,38 @@ export function renderFolderBar(folders, activeFolderId, handlers) {
   );
 
   for (const folder of folders) {
-    bar.appendChild(
-      makeTab(
-        folder.id,
-        folder.name,
-        activeFolderId === folder.id,
-        () => handlers.onSelectFolder(folder.id),
-        true
-      )
+    const tab = makeTab(
+      folder.id,
+      folder.name,
+      activeFolderId === folder.id,
+      () => handlers.onSelectFolder(folder.id),
+      true
     );
+    tab.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      tab.classList.add('drag-over-folder');
+    });
+    tab.addEventListener('dragleave', () => {
+      tab.classList.remove('drag-over-folder');
+    });
+    tab.addEventListener('drop', (e) => {
+      e.preventDefault();
+      tab.classList.remove('drag-over-folder');
+      const draggedDialId = e.dataTransfer.getData('text/plain');
+      if (draggedDialId && handlers.onDropDialOnFolder) {
+        handlers.onDropDialOnFolder(draggedDialId, folder.id);
+      }
+    });
+    bar.appendChild(tab);
   }
 
   const addBtn = document.createElement('button');
   addBtn.type = 'button';
   addBtn.className = 'folder-tab folder-tab-add';
   addBtn.textContent = '+';
-  addBtn.title = 'New Folder';
-  addBtn.setAttribute('aria-label', 'Create New Folder');
+  addBtn.title = 'Manage & Add Folders';
+  addBtn.setAttribute('aria-label', 'Manage & Add Folders');
   addBtn.addEventListener('click', handlers.onCreateFolderQuick);
   bar.appendChild(addBtn);
 }
@@ -169,8 +184,11 @@ export function renderWall(dials, settings, uiState, handlers) {
     stageEl.style.setProperty('--wall-scale', String(scale));
   }
 
+  const showQuickAddTile = !uiState.searchQuery && !uiState.isEditing;
+  const renderList = showQuickAddTile ? [...dials, { __isAddTile: true }] : dials;
+
   const { items, page, totalPages, cols, rows, gap } = paginateDials(
-    dials,
+    renderList,
     settings,
     uiState.pageIndex
   );
@@ -248,6 +266,49 @@ export function renderWall(dials, settings, uiState, handlers) {
         emptySlot.title = 'Add Speed Dial here';
         emptySlot.addEventListener('click', handlers.onOpenAddDial);
         columnNodes[c].appendChild(emptySlot);
+        continue;
+      }
+
+      if (dial.__isAddTile) {
+        const addCard = document.createElement('button');
+        addCard.type = 'button';
+        addCard.className = 'dial-card dial-add-card';
+        addCard.setAttribute('role', 'listitem');
+        addCard.title = 'Add Speed Dial';
+        addCard.setAttribute('aria-label', 'Add Speed Dial');
+
+        const plusWrap = document.createElement('span');
+        plusWrap.className = 'dial-add-plus';
+        const svgNS = 'http://www.w3.org/2000/svg';
+        const svg = document.createElementNS(svgNS, 'svg');
+        svg.setAttribute('width', '20');
+        svg.setAttribute('height', '20');
+        svg.setAttribute('viewBox', '0 0 24 24');
+        svg.setAttribute('fill', 'none');
+        svg.setAttribute('stroke', 'currentColor');
+        svg.setAttribute('stroke-width', '2.2');
+        svg.setAttribute('stroke-linecap', 'round');
+        svg.setAttribute('aria-hidden', 'true');
+        const l1 = document.createElementNS(svgNS, 'line');
+        l1.setAttribute('x1', '12'); l1.setAttribute('y1', '5');
+        l1.setAttribute('x2', '12'); l1.setAttribute('y2', '19');
+        const l2 = document.createElementNS(svgNS, 'line');
+        l2.setAttribute('x1', '5'); l2.setAttribute('y1', '12');
+        l2.setAttribute('x2', '19'); l2.setAttribute('y2', '12');
+        svg.append(l1, l2);
+        plusWrap.appendChild(svg);
+
+        const caption = document.createElement('span');
+        caption.className = 'dial-add-caption';
+        caption.textContent = 'Add Dial';
+
+        addCard.append(plusWrap, caption);
+        addCard.addEventListener('click', handlers.onOpenAddDial);
+        columnNodes[c].appendChild(addCard);
+
+        if (showReflection) {
+          bottomCardsByCol[c] = { isAddTile: true, refImg: null };
+        }
         continue;
       }
 
@@ -354,6 +415,11 @@ export function renderWall(dials, settings, uiState, handlers) {
         if (!info) continue;
         const refCard = document.createElement('div');
         refCard.className = 'reflection-card';
+        if (info.isAddTile) {
+          refCard.style.background = 'rgba(255, 255, 255, 0.06)';
+          reflectionCols[c].appendChild(refCard);
+          continue;
+        }
         const brand = getBrandGradient(info.dial.url, info.dial.title);
         refCard.style.background = `linear-gradient(145deg, ${brand.from} 0%, ${brand.to} 100%)`;
         const refImg = document.createElement('img');
