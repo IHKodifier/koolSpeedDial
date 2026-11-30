@@ -206,6 +206,18 @@ test('wall-layout computes symmetric concave 3D curve and paginates accurately',
   assert.equal(exactFullWithAdd.totalPages, 2);
   assert.equal(exactFullWithAdd.items.length, 1);
   assert.equal(exactFullWithAdd.items[0].__isAddTile, true);
+
+  // Deeper 3D curve at 200% vs 100%
+  const curve100Outer = computeColumnTransform(0, 4, { dialSize: 'medium', columns: 4, rows: 3, curveIntensity: 100 });
+  const curve200Outer = computeColumnTransform(0, 4, { dialSize: 'medium', columns: 4, rows: 3, curveIntensity: 200 });
+  const curve100Inner = computeColumnTransform(1, 4, { dialSize: 'medium', columns: 4, rows: 3, curveIntensity: 100 });
+  const curve200Inner = computeColumnTransform(1, 4, { dialSize: 'medium', columns: 4, rows: 3, curveIntensity: 200 });
+  assert.ok(curve200Outer.rotateY > curve100Outer.rotateY);
+  assert.ok(curve200Inner.translateZ < curve100Inner.translateZ);
+
+  const page100 = paginateDials([1], { curveIntensity: 100 }, 0);
+  const page200 = paginateDials([1], { curveIntensity: 200 }, 0);
+  assert.ok(page200.perspective < page100.perspective);
 });
 
 test('validateAndNormalizeState clamps custom layout settings', () => {
@@ -216,7 +228,7 @@ test('validateAndNormalizeState clamps custom layout settings', () => {
       columns: 99,
       rows: 0,
       wallScale: 40,
-      curveIntensity: -10,
+      curveIntensity: 250,
       alwaysShowLabels: true,
       hoverEffect: 'glint'
     }
@@ -224,9 +236,12 @@ test('validateAndNormalizeState clamps custom layout settings', () => {
   assert.equal(normalized.settings.columns, 8);
   assert.equal(normalized.settings.rows, 1);
   assert.equal(normalized.settings.wallScale, 60);
-  assert.equal(normalized.settings.curveIntensity, 0);
+  assert.equal(normalized.settings.curveIntensity, 200);
   assert.equal(normalized.settings.alwaysShowLabels, true);
   assert.equal(normalized.settings.hoverEffect, 'glint');
+
+  const negCurve = validateAndNormalizeState({ settings: { curveIntensity: -10 } });
+  assert.equal(negCurve.settings.curveIntensity, 0);
 
   const invalidHover = validateAndNormalizeState({
     settings: { hoverEffect: 'unknown-mode' }

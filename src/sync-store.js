@@ -63,7 +63,7 @@ export function validateAndNormalizeState(raw) {
   const columns = clamp(rawSettings.columns, 2, 8, presetCols);
   const rows = clamp(rawSettings.rows, 1, 6, presetRows);
   const wallScale = clamp(rawSettings.wallScale, 60, 100, DEFAULT_SETTINGS.wallScale);
-  const curveIntensity = clamp(rawSettings.curveIntensity, 0, 100, DEFAULT_SETTINGS.curveIntensity);
+  const curveIntensity = clamp(rawSettings.curveIntensity, 0, 200, DEFAULT_SETTINGS.curveIntensity);
   const alwaysShowLabels =
     typeof rawSettings.alwaysShowLabels === 'boolean'
       ? rawSettings.alwaysShowLabels

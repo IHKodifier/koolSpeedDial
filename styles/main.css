@@ -243,7 +243,7 @@ body {
   display: grid;
   grid-auto-flow: column;
   transform-style: preserve-3d;
-  transform: translateZ(80px);
+  transform: translateZ(0);
   width: 100%;
 }
 
@@ -281,14 +281,14 @@ body {
 
 .dial-card:hover,
 .dial-card:focus-visible {
-  transform: translateZ(calc(16px - var(--col-z, 0px))) scale(1.05);
+  transform: translateZ(18px) scale(1.05);
   z-index: 20;
   opacity: 1;
   filter: none;
 }
 
 .dial-card:active {
-  transform: translateZ(calc(10px - var(--col-z, 0px))) scale(1.02);
+  transform: translateZ(10px) scale(1.02);
 }
 
 .wall-grid:has(.dial-card:hover) .dial-card:not(:hover) {
@@ -313,10 +313,10 @@ body {
 .dial-thumb {
   width: 100%;
   height: 100%;
-  object-fit: cover;
-  object-position: top center;
+  object-fit: contain;
+  object-position: center;
   display: block;
-  background: #1a1f29;
+  background: radial-gradient(circle at center, #1e2430 0%, #12161f 100%);
   transition: filter 220ms ease;
 }
 
@@ -613,8 +613,8 @@ html[data-hover-effect="veil"] .dial-card:focus-visible .dial-thumb {
 .reflection-card img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
-  object-position: bottom center;
+  object-fit: contain;
+  object-position: center;
   display: block;
 }
 
@@ -985,14 +985,14 @@ html[data-hover-effect="veil"] .dial-card:focus-visible .dial-thumb {
   overflow: hidden;
   border: 1px solid rgba(255, 255, 255, 0.18);
   flex-shrink: 0;
-  background: #141821;
+  background: radial-gradient(circle at center, #1e2430 0%, #12161f 100%);
 }
 
 .dial-preview-box img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
-  object-position: top center;
+  object-fit: contain;
+  object-position: center;
 }
 
 .hint-text {

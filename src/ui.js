@@ -188,11 +188,15 @@ export function renderWall(dials, settings, uiState, handlers) {
   const showQuickAddTile = !uiState.searchQuery && !uiState.isEditing;
   const renderList = showQuickAddTile ? [...dials, { __isAddTile: true }] : dials;
 
-  const { items, page, totalPages, cols, rows, gap } = paginateDials(
+  const { items, page, totalPages, cols, rows, perspective, gap } = paginateDials(
     renderList,
     settings,
     uiState.pageIndex
   );
+
+  if (stageEl && perspective) {
+    stageEl.style.setProperty('--stage-perspective', `${perspective}px`);
+  }
 
   grid.classList.toggle('is-editing', uiState.isEditing);
   grid.classList.toggle('always-show-labels', Boolean(settings.alwaysShowLabels));

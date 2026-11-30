@@ -1,8 +1,8 @@
 export const SIZE_CONFIG = Object.freeze({
-  large: { cols: 3, rows: 2, perPage: 6, maxAngleY: 13, curveDepth: 44, gap: 24 },
-  medium: { cols: 4, rows: 3, perPage: 12, maxAngleY: 16, curveDepth: 56, gap: 18 },
-  small: { cols: 5, rows: 4, perPage: 20, maxAngleY: 18, curveDepth: 64, gap: 14 },
-  compact: { cols: 6, rows: 4, perPage: 24, maxAngleY: 19, curveDepth: 68, gap: 12 }
+  large: { cols: 3, rows: 2, perPage: 6, maxAngleY: 24, curveDepth: 105, gap: 24 },
+  medium: { cols: 4, rows: 3, perPage: 12, maxAngleY: 28, curveDepth: 125, gap: 18 },
+  small: { cols: 5, rows: 4, perPage: 20, maxAngleY: 31, curveDepth: 140, gap: 14 },
+  compact: { cols: 6, rows: 4, perPage: 24, maxAngleY: 33, curveDepth: 150, gap: 12 }
 });
 
 export function getSizeConfig(sizeKey) {
@@ -17,20 +17,27 @@ function clampInt(val, min, max, fallback) {
 
 export function resolveLayoutOptions(sizeOrSettings) {
   if (typeof sizeOrSettings === 'string' || !sizeOrSettings) {
-    return getSizeConfig(sizeOrSettings);
+    return { ...getSizeConfig(sizeOrSettings), perspective: 880 };
   }
   const base = getSizeConfig(sizeOrSettings.dialSize);
   const cols = clampInt(sizeOrSettings.columns, 2, 8, base.cols);
   const rows = clampInt(sizeOrSettings.rows, 1, 6, base.rows);
-  const curvePct = clampInt(sizeOrSettings.curveIntensity, 0, 100, 100);
+  const curvePct = clampInt(sizeOrSettings.curveIntensity, 0, 200, 100);
   const factor = curvePct / 100;
   const gap = cols >= 6 ? 12 : cols === 5 ? 14 : cols === 4 ? 18 : 24;
+  const maxAngleY =
+    curvePct === 0 ? 0 : Math.min(52, Number((base.maxAngleY * Math.pow(factor, 0.85)).toFixed(3)));
+  const curveDepth = Number((base.curveDepth * factor).toFixed(3));
+  const perspective = Math.round(
+    1400 - Math.min(100, curvePct) * 5.2 - Math.max(0, curvePct - 100) * 2.2
+  );
   return {
     cols,
     rows,
     perPage: cols * rows,
-    maxAngleY: Number((base.maxAngleY * factor).toFixed(3)),
-    curveDepth: Number((base.curveDepth * factor).toFixed(3)),
+    maxAngleY,
+    curveDepth,
+    perspective,
     gap
   };
 }
@@ -59,6 +66,7 @@ export function paginateDials(dials, sizeOrSettings = 'medium', pageIndex = 0) {
     perPage: cfg.perPage,
     cols: cfg.cols,
     rows: cfg.rows,
+    perspective: cfg.perspective,
     gap: cfg.gap
   };
 }
