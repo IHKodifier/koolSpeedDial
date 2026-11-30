@@ -68,6 +68,9 @@ export function validateAndNormalizeState(raw) {
     typeof rawSettings.alwaysShowLabels === 'boolean'
       ? rawSettings.alwaysShowLabels
       : DEFAULT_SETTINGS.alwaysShowLabels;
+  const hoverEffect = ['spotlight', 'glint', 'veil', 'none'].includes(rawSettings.hoverEffect)
+    ? rawSettings.hoverEffect
+    : DEFAULT_SETTINGS.hoverEffect;
   const showReflection =
     typeof rawSettings.showReflection === 'boolean'
       ? rawSettings.showReflection
@@ -149,6 +152,7 @@ export function validateAndNormalizeState(raw) {
       wallScale,
       curveIntensity,
       alwaysShowLabels,
+      hoverEffect,
       showReflection,
       backgroundId,
       customBackgroundUrl,

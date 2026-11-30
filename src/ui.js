@@ -17,6 +17,7 @@ export function showToast(message, type = 'info') {
 export function applyThemeAndBackground(settings) {
   const theme = settings.theme === 'retro' ? 'retro' : 'modern';
   document.documentElement.setAttribute('data-theme', theme);
+  document.documentElement.setAttribute('data-hover-effect', settings.hoverEffect || 'spotlight');
 
   const toggleLabel = document.getElementById('theme-toggle-label');
   if (toggleLabel) {

@@ -8,6 +8,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   wallScale: 92,
   curveIntensity: 100,
   alwaysShowLabels: false,
+  hoverEffect: 'spotlight',
   showReflection: true,
   backgroundId: 'classic-safari',
   customBackgroundUrl: '',

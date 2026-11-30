@@ -133,6 +133,9 @@ function syncSettingsModalControls() {
     const isMatch = cfg && cfg.cols === s.columns && cfg.rows === s.rows;
     btn.classList.toggle('active', Boolean(isMatch));
   });
+  document.querySelectorAll('#settings-hover-selector button').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.hover === (s.hoverEffect || 'spotlight'));
+  });
 
   const colsInput = document.getElementById('setting-columns');
   const rowsInput = document.getElementById('setting-rows');
@@ -1067,6 +1070,26 @@ function bindEvents() {
   });
   document.querySelectorAll('#settings-preset-selector button').forEach((btn) => {
     btn.addEventListener('click', () => applySizePreset(btn.dataset.size));
+  });
+  document.querySelectorAll('#settings-hover-selector button').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      appState.settings.hoverEffect = btn.dataset.hover || 'spotlight';
+      persistState({ sync: true });
+      renderAll();
+    });
+  });
+
+  // Delegated cursor tracking for Spotlight hover animation
+  document.getElementById('wall-grid')?.addEventListener('pointermove', (e) => {
+    if (appState.settings.hoverEffect !== 'spotlight') return;
+    const card = e.target.closest('.dial-card');
+    if (!card) return;
+    const rect = card.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const mx = (((e.clientX - rect.left) / rect.width) * 100).toFixed(1);
+    const my = (((e.clientY - rect.top) / rect.height) * 100).toFixed(1);
+    card.style.setProperty('--mx', `${mx}%`);
+    card.style.setProperty('--my', `${my}%`);
   });
 
   const bindRangeSetting = (id, key, onBeforeRender) => {

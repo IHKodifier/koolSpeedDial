@@ -217,7 +217,8 @@ test('validateAndNormalizeState clamps custom layout settings', () => {
       rows: 0,
       wallScale: 40,
       curveIntensity: -10,
-      alwaysShowLabels: true
+      alwaysShowLabels: true,
+      hoverEffect: 'glint'
     }
   });
   assert.equal(normalized.settings.columns, 8);
@@ -225,6 +226,12 @@ test('validateAndNormalizeState clamps custom layout settings', () => {
   assert.equal(normalized.settings.wallScale, 60);
   assert.equal(normalized.settings.curveIntensity, 0);
   assert.equal(normalized.settings.alwaysShowLabels, true);
+  assert.equal(normalized.settings.hoverEffect, 'glint');
+
+  const invalidHover = validateAndNormalizeState({
+    settings: { hoverEffect: 'unknown-mode' }
+  });
+  assert.equal(invalidHover.settings.hoverEffect, 'spotlight');
 });
 
 test('manifest.json, icons, and newtab.html references are valid', () => {
