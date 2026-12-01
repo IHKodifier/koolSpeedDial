@@ -904,6 +904,27 @@ html[data-hover-effect="veil"] .dial-card:focus-visible .dial-thumb {
   color: rgba(255, 255, 255, 0.55);
 }
 
+.search-input::-webkit-search-cancel-button,
+.org-dial-search::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  cursor: pointer;
+  background-color: rgba(255, 255, 255, 0.28);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23ffffff' stroke-width='2.2' stroke-linecap='round'%3E%3Cline x1='4.5' y1='4.5' x2='11.5' y2='11.5'/%3E%3Cline x1='11.5' y1='4.5' x2='4.5' y2='11.5'/%3E%3C/svg%3E");
+  background-size: 12px 12px;
+  background-position: center;
+  background-repeat: no-repeat;
+  transition: background-color var(--transition-fast);
+}
+
+.search-input::-webkit-search-cancel-button:hover,
+.org-dial-search::-webkit-search-cancel-button:hover {
+  background-color: rgba(255, 255, 255, 0.45);
+}
+
 .search-scope-group {
   display: flex;
   align-items: center;
@@ -958,13 +979,19 @@ html[data-hover-effect="veil"] .dial-card:focus-visible .dial-thumb {
 .search-clear {
   appearance: none;
   border: none;
-  background: rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.24);
   color: #fff;
+  font-weight: 600;
   width: 18px;
   height: 18px;
   border-radius: 999px;
   font-size: 10px;
   cursor: pointer;
+  transition: background var(--transition-fast);
+}
+
+.search-clear:hover {
+  background: rgba(255, 255, 255, 0.38);
 }
 
 /* Modals */
