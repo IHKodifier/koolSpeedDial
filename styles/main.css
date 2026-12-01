@@ -137,6 +137,56 @@ body {
   box-shadow: 0 0 0 1.5px rgba(147, 197, 253, 0.85) inset;
 }
 
+.folder-tab-search {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(59, 130, 246, 0.3) !important;
+  color: #fff !important;
+  box-shadow: inset 0 0 0 1px rgba(147, 197, 253, 0.55);
+}
+
+.folder-tab-count {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.folder-tab-mode {
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: rgba(255, 255, 255, 0.92);
+  cursor: pointer;
+  transition: background var(--transition-fast);
+}
+
+.folder-tab-mode:hover {
+  background: rgba(255, 255, 255, 0.24);
+}
+
+.folder-tab-clear {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  font-size: 10px;
+  background: rgba(255, 255, 255, 0.16);
+  opacity: 0.85;
+  transition: background var(--transition-fast), opacity var(--transition-fast);
+}
+
+.folder-tab-clear:hover {
+  background: rgba(255, 255, 255, 0.32);
+  opacity: 1;
+}
+
 /* Profile Sign-in Banner */
 .profile-banner {
   position: relative;
@@ -795,7 +845,7 @@ html[data-hover-effect="veil"] .dial-card:focus-visible .dial-thumb {
 }
 
 .search-pill.expanded {
-  width: 240px;
+  width: 348px;
   padding: 0 11px;
   gap: 8px;
   justify-content: flex-start;
@@ -852,6 +902,57 @@ html[data-hover-effect="veil"] .dial-card:focus-visible .dial-thumb {
 
 .search-input::placeholder {
   color: rgba(255, 255, 255, 0.55);
+}
+
+.search-scope-group {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  width: 0;
+  opacity: 0;
+  padding: 0;
+  border-radius: 999px;
+  pointer-events: none;
+  overflow: hidden;
+  flex-shrink: 0;
+  transition: opacity 160ms ease;
+}
+
+.search-pill.expanded .search-scope-group {
+  width: auto;
+  opacity: 1;
+  padding: 2px;
+  background: rgba(0, 0, 0, 0.24);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  pointer-events: auto;
+}
+
+.search-scope-btn {
+  appearance: none;
+  border: 1px solid transparent;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.56);
+  min-width: 24px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 600;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: background var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
+}
+
+.search-scope-btn:hover {
+  color: rgba(255, 255, 255, 0.9);
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.search-scope-btn.active {
+  color: #fff;
+  background: rgba(59, 130, 246, 0.42);
+  border-color: rgba(147, 197, 253, 0.55);
 }
 
 .search-clear {

@@ -42,10 +42,12 @@ export function applyThemeAndBackground(settings) {
   }
 }
 
-export function renderFolderBar(folders, activeFolderId, handlers) {
+export function renderFolderBar(folders, activeFolderId, handlers, searchMeta = null) {
   const bar = document.getElementById('folder-bar');
   if (!bar) return;
   bar.replaceChildren();
+
+  const isSearching = Boolean(searchMeta?.active);
 
   const makeTab = (id, label, isActive, onClick, isFolder = false) => {
     const btn = document.createElement('button');
@@ -64,14 +66,16 @@ export function renderFolderBar(folders, activeFolderId, handlers) {
   };
 
   bar.appendChild(
-    makeTab('all', 'All', activeFolderId === 'all', () => handlers.onSelectFolder('all'))
+    makeTab('all', 'All', !isSearching && activeFolderId === 'all', () =>
+      handlers.onSelectFolder('all')
+    )
   );
 
   for (const folder of folders) {
     const tab = makeTab(
       folder.id,
       folder.name,
-      activeFolderId === folder.id,
+      !isSearching && activeFolderId === folder.id,
       () => handlers.onSelectFolder(folder.id),
       true
     );
@@ -92,6 +96,45 @@ export function renderFolderBar(folders, activeFolderId, handlers) {
       }
     });
     bar.appendChild(tab);
+  }
+
+  if (isSearching) {
+    const searchTab = document.createElement('button');
+    searchTab.type = 'button';
+    searchTab.className = 'folder-tab folder-tab-search active';
+    searchTab.title = 'Temporary Search Results';
+
+    const labelSpan = document.createElement('span');
+    labelSpan.textContent = 'Search Results';
+
+    const countSpan = document.createElement('span');
+    countSpan.className = 'folder-tab-count';
+    countSpan.textContent = String(searchMeta.count ?? 0);
+
+    const modeLabels = { both: 'All', name: 'Name', url: 'URL' };
+    const modeSpan = document.createElement('span');
+    modeSpan.className = 'folder-tab-mode';
+    modeSpan.setAttribute('role', 'button');
+    modeSpan.title = 'Click to switch search mode (All / Name / URL)';
+    modeSpan.textContent = modeLabels[searchMeta.mode] || 'All';
+    modeSpan.addEventListener('click', (e) => {
+      e.stopPropagation();
+      handlers.onCycleSearchMode?.();
+    });
+
+    const closeSpan = document.createElement('span');
+    closeSpan.className = 'folder-tab-clear';
+    closeSpan.setAttribute('role', 'button');
+    closeSpan.setAttribute('aria-label', 'Exit search');
+    closeSpan.title = 'Clear search';
+    closeSpan.textContent = '✕';
+    closeSpan.addEventListener('click', (e) => {
+      e.stopPropagation();
+      handlers.onClearSearch?.();
+    });
+
+    searchTab.append(labelSpan, modeSpan, countSpan, closeSpan);
+    bar.appendChild(searchTab);
   }
 
   const addBtn = document.createElement('button');

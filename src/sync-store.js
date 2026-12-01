@@ -71,6 +71,9 @@ export function validateAndNormalizeState(raw) {
   const hoverEffect = ['spotlight', 'glint', 'veil', 'none'].includes(rawSettings.hoverEffect)
     ? rawSettings.hoverEffect
     : DEFAULT_SETTINGS.hoverEffect;
+  const searchMode = ['both', 'name', 'url'].includes(rawSettings.searchMode)
+    ? rawSettings.searchMode
+    : DEFAULT_SETTINGS.searchMode;
   const showReflection =
     typeof rawSettings.showReflection === 'boolean'
       ? rawSettings.showReflection
@@ -153,6 +156,7 @@ export function validateAndNormalizeState(raw) {
       curveIntensity,
       alwaysShowLabels,
       hoverEffect,
+      searchMode,
       showReflection,
       backgroundId,
       customBackgroundUrl,

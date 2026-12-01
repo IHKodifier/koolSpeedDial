@@ -9,6 +9,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   curveIntensity: 100,
   alwaysShowLabels: false,
   hoverEffect: 'spotlight',
+  searchMode: 'both',
   showReflection: true,
   backgroundId: 'classic-safari',
   customBackgroundUrl: '',

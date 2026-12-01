@@ -21,6 +21,7 @@ import {
   assignDialsToFolder,
   createFolderInState,
   deleteFolderInState,
+  filterDials,
   moveFolderInState,
   renameFolderInState
 } from '../src/folder-ops.js';
@@ -240,8 +241,12 @@ test('validateAndNormalizeState clamps custom layout settings', () => {
   assert.equal(normalized.settings.alwaysShowLabels, true);
   assert.equal(normalized.settings.hoverEffect, 'glint');
 
-  const negCurve = validateAndNormalizeState({ settings: { curveIntensity: -10 } });
+  const negCurve = validateAndNormalizeState({ settings: { curveIntensity: -10, searchMode: 'url' } });
   assert.equal(negCurve.settings.curveIntensity, 0);
+  assert.equal(negCurve.settings.searchMode, 'url');
+
+  const invalidSearchMode = validateAndNormalizeState({ settings: { searchMode: 'invalid' } });
+  assert.equal(invalidSearchMode.settings.searchMode, 'both');
 
   const invalidHover = validateAndNormalizeState({
     settings: { hoverEffect: 'unknown-mode' }
@@ -313,4 +318,69 @@ test('folder-ops supports full CRUD, safe deletion with reassignment, and bulk d
   assert.equal(delRes.movedCount, 2);
   assert.equal(state.dials[0].folderId, 'f_work');
   assert.equal(state.settings.activeFolderId, 'all');
+});
+
+test('filterDials searches across all folders when query is non-empty', () => {
+  const state = createDefaultState();
+  state.dials.push({
+    id: 'd_unassigned',
+    title: 'My Unassigned Note',
+    url: 'https://notes.example.com',
+    thumbnailUrl: '',
+    folderId: '',
+    order: 99
+  });
+
+  // Empty query respects activeFolderId
+  const workOnly = filterDials(state.dials, state.folders, 'f_work', '');
+  assert.ok(workOnly.length > 0);
+  assert.ok(workOnly.every((d) => d.folderId === 'f_work'));
+
+  // Non-empty query searches across ALL folders even when activeFolderId is f_work
+  const githubAcrossAll = filterDials(state.dials, state.folders, 'f_work', 'github');
+  assert.equal(githubAcrossAll.length, 1);
+  assert.equal(githubAcrossAll[0].folderId, 'f_dev');
+
+  // Matches unassigned dials too
+  const unassignedMatch = filterDials(state.dials, state.folders, 'f_work', 'unassigned note');
+  assert.equal(unassignedMatch.length, 1);
+  assert.equal(unassignedMatch[0].id, 'd_unassigned');
+
+  // Name-only search ignores URL-only matches
+  const nameOnlyUrlMiss = filterDials(state.dials, state.folders, 'f_work', 'notes.example.com', {
+    searchInName: true,
+    searchInUrl: false
+  });
+  assert.equal(nameOnlyUrlMiss.length, 0);
+
+  const nameOnlyTitleHit = filterDials(state.dials, state.folders, 'f_work', 'unassigned note', {
+    searchInName: true,
+    searchInUrl: false
+  });
+  assert.equal(nameOnlyTitleHit.length, 1);
+
+  // URL-only search matches URLs across all folders and ignores title-only matches
+  const urlOnlyHit = filterDials(state.dials, state.folders, 'f_work', 'notes.example.com', {
+    searchInName: false,
+    searchInUrl: true
+  });
+  assert.equal(urlOnlyHit.length, 1);
+  assert.equal(urlOnlyHit[0].id, 'd_unassigned');
+
+  const urlOnlyTitleMiss = filterDials(state.dials, state.folders, 'f_work', 'My Unassigned Note', {
+    searchInName: false,
+    searchInUrl: true
+  });
+  assert.equal(urlOnlyTitleMiss.length, 0);
+
+  // Explicit mode option ('name' | 'url' | 'both')
+  assert.equal(filterDials(state.dials, state.folders, 'f_work', 'notes.example.com', { mode: 'name' }).length, 0);
+  assert.equal(filterDials(state.dials, state.folders, 'f_work', 'notes.example.com', { mode: 'url' }).length, 1);
+  assert.equal(filterDials(state.dials, state.folders, 'f_work', 'My Unassigned Note', { mode: 'url' }).length, 0);
+  assert.equal(filterDials(state.dials, state.folders, 'f_work', 'notes.example.com', { mode: 'both' }).length, 1);
+
+  // Unassigned filter with empty query
+  const unassignedOnly = filterDials(state.dials, state.folders, 'unassigned', '');
+  assert.equal(unassignedOnly.length, 1);
+  assert.equal(unassignedOnly[0].id, 'd_unassigned');
 });

@@ -102,11 +102,46 @@
             type="search"
             id="search-input"
             class="search-input"
-            placeholder="Search Dials ( / )"
+            placeholder="Search Name &amp; URL ( / )"
             autocomplete="off"
             spellcheck="false"
             aria-label="Search Speed Dials"
           />
+          <div class="search-scope-group" role="radiogroup" aria-label="Search Mode">
+            <button
+              type="button"
+              id="search-mode-both"
+              data-search-mode="both"
+              role="radio"
+              aria-checked="true"
+              class="search-scope-btn active"
+              title="Search Name &amp; URL (Tab to switch)"
+            >All</button>
+            <button
+              type="button"
+              id="search-mode-name"
+              data-search-mode="name"
+              role="radio"
+              aria-checked="false"
+              class="search-scope-btn"
+              title="Search Speed Dial Name only (Tab to switch)"
+            >Aa</button>
+            <button
+              type="button"
+              id="search-mode-url"
+              data-search-mode="url"
+              role="radio"
+              aria-checked="false"
+              class="search-scope-btn"
+              title="Search URL only (Tab to switch)"
+              aria-label="Search URL only"
+            >
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path>
+                <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>
+              </svg>
+            </button>
+          </div>
           <button type="button" id="search-clear" class="search-clear hidden" aria-label="Clear search">✕</button>
         </div>
       </div>

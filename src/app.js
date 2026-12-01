@@ -17,6 +17,7 @@ import {
   assignDialsToFolder,
   createFolderInState,
   deleteFolderInState,
+  filterDials,
   moveFolderInState,
   renameFolderInState
 } from './folder-ops.js';
@@ -52,44 +53,87 @@ const uiState = {
 const chromeApi = globalThis.chrome;
 
 function getFilteredDials() {
-  const folderId = appState.settings.activeFolderId;
-  const query = uiState.searchQuery.trim().toLowerCase();
-  const folderMap = new Map(appState.folders.map((f) => [f.id, f.name.toLowerCase()]));
+  return filterDials(
+    appState.dials,
+    appState.folders,
+    appState.settings.activeFolderId,
+    uiState.searchQuery,
+    { mode: appState.settings.searchMode || 'both' }
+  );
+}
 
-  return appState.dials.filter((dial) => {
-    if (folderId !== 'all' && dial.folderId !== folderId) return false;
-    if (!query) return true;
-    const folderName = folderMap.get(dial.folderId) || '';
-    return (
-      dial.title.toLowerCase().includes(query) ||
-      dial.url.toLowerCase().includes(query) ||
-      folderName.includes(query)
-    );
+function syncSearchScopeButtons() {
+  const mode = appState.settings.searchMode || 'both';
+  document.querySelectorAll('.search-scope-btn[data-search-mode]').forEach((btn) => {
+    const active = btn.dataset.searchMode === mode;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-checked', String(active));
   });
+
+  const input = document.getElementById('search-input');
+  if (input) {
+    if (mode === 'name') input.placeholder = 'Search Dial Name ( / )';
+    else if (mode === 'url') input.placeholder = 'Search URL ( / )';
+    else input.placeholder = 'Search Name & URL ( / )';
+  }
+}
+
+function setSearchMode(mode) {
+  if (!['both', 'name', 'url'].includes(mode)) return;
+  appState.settings.searchMode = mode;
+  uiState.pageIndex = 0;
+  persistState({ sync: true });
+  renderAll();
+  document.getElementById('search-input')?.focus();
+}
+
+function cycleSearchMode() {
+  const order = ['both', 'name', 'url'];
+  const current = appState.settings.searchMode || 'both';
+  const next = order[(order.indexOf(current) + 1) % order.length];
+  setSearchMode(next);
 }
 
 function renderAll() {
   applyThemeAndBackground(appState.settings);
+  syncSearchScopeButtons();
 
-  renderFolderBar(appState.folders, appState.settings.activeFolderId, {
-    onSelectFolder: (folderId) => {
-      appState.settings.activeFolderId = folderId;
-      uiState.pageIndex = 0;
-      persistState({ sync: true });
-      renderAll();
-    },
-    onCreateFolderQuick: () => openFolderModal({ focusNew: true }),
-    onFolderContextMenu: (e, folderId) => openFolderContextMenu(e, folderId),
-    onDropDialOnFolder: (dialId, folderId) => {
-      const { movedCount } = assignDialsToFolder(appState, [dialId], folderId);
-      if (movedCount > 0) {
-        const folder = appState.folders.find((f) => f.id === folderId);
+  const filtered = getFilteredDials();
+  const isSearching = Boolean(uiState.searchQuery.trim());
+
+  renderFolderBar(
+    appState.folders,
+    appState.settings.activeFolderId,
+    {
+      onSelectFolder: (folderId) => {
+        if (uiState.searchQuery) {
+          uiState.searchQuery = '';
+          const input = document.getElementById('search-input');
+          if (input) input.value = '';
+          document.getElementById('search-clear')?.classList.add('hidden');
+          collapseSearch();
+        }
+        appState.settings.activeFolderId = folderId;
+        uiState.pageIndex = 0;
         persistState({ sync: true });
         renderAll();
-        showToast(`Moved dial to "${folder?.name || 'Folder'}".`);
+      },
+      onCreateFolderQuick: () => openFolderModal({ focusNew: true }),
+      onFolderContextMenu: (e, folderId) => openFolderContextMenu(e, folderId),
+      onClearSearch: () => clearSearch(),
+      onCycleSearchMode: () => cycleSearchMode(),
+      onDropDialOnFolder: (dialId, folderId) => {
+        const { movedCount } = assignDialsToFolder(appState, [dialId], folderId);
+        if (movedCount > 0) {
+          const folder = appState.folders.find((f) => f.id === folderId);
+          persistState({ sync: true });
+          renderAll();
+          showToast(`Moved dial to "${folder?.name || 'Folder'}".`);
+        }
       }
-    }
-  });
+    },
+    { active: isSearching, count: filtered.length, mode: appState.settings.searchMode || 'both' }
+  );
 
   const editToolbar = document.getElementById('edit-toolbar');
   editToolbar?.classList.toggle('hidden', !uiState.isEditing);
@@ -103,7 +147,6 @@ function renderAll() {
     btn.classList.toggle('active', btn.dataset.size === appState.settings.dialSize);
   });
 
-  const filtered = getFilteredDials();
   const pageInfo = renderWall(filtered, appState.settings, uiState, {
     onSelectPage: (page) => {
       uiState.pageIndex = page;
@@ -382,19 +425,7 @@ function openFolderModal({ focusNew = false, renameFolderId = null, filter = nul
 }
 
 function getOrganizerFilteredDials() {
-  const q = uiState.orgSearch.trim().toLowerCase();
-  return appState.dials.filter((d) => {
-    if (uiState.orgFilter === 'unassigned' && d.folderId) return false;
-    if (
-      uiState.orgFilter !== 'all' &&
-      uiState.orgFilter !== 'unassigned' &&
-      d.folderId !== uiState.orgFilter
-    ) {
-      return false;
-    }
-    if (!q) return true;
-    return d.title.toLowerCase().includes(q) || d.url.toLowerCase().includes(q);
-  });
+  return filterDials(appState.dials, appState.folders, uiState.orgFilter, uiState.orgSearch);
 }
 
 function handleOrganizerDrop(draggedDialId, targetFolderId) {
@@ -616,7 +647,8 @@ function renderFolderOrganizer() {
   // Right Pane: Dials list
   const paneTitle = document.getElementById('org-pane-title');
   if (paneTitle) {
-    if (uiState.orgFilter === 'all') paneTitle.textContent = 'All Dials';
+    if (uiState.orgSearch.trim()) paneTitle.textContent = 'Search Results (All Folders)';
+    else if (uiState.orgFilter === 'all') paneTitle.textContent = 'All Dials';
     else if (uiState.orgFilter === 'unassigned') paneTitle.textContent = 'Unassigned Dials';
     else {
       const f = appState.folders.find((item) => item.id === uiState.orgFilter);
@@ -1173,7 +1205,19 @@ function bindEvents() {
     searchClear?.classList.toggle('hidden', !uiState.searchQuery);
     renderAll();
   });
+
+  document.querySelectorAll('.search-scope-btn[data-search-mode]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      setSearchMode(btn.dataset.searchMode);
+    });
+  });
   searchInput?.addEventListener('keydown', (e) => {
+    if (e.key === 'Tab' && searchPill?.classList.contains('expanded')) {
+      e.preventDefault();
+      cycleSearchMode();
+      return;
+    }
     if (e.key === 'Enter' && uiState.searchQuery.trim()) {
       const first = getFilteredDials()[0];
       if (first) window.location.href = first.url;

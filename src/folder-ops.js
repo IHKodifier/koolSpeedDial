@@ -74,3 +74,37 @@ export function assignDialsToFolder(state, dialIds, targetFolderId = '') {
   });
   return { movedCount };
 }
+
+export function filterDials(dials, folders, activeFolderId = 'all', searchQuery = '', options = {}) {
+  const list = Array.isArray(dials) ? dials : [];
+  const query = typeof searchQuery === 'string' ? searchQuery.trim().toLowerCase() : '';
+  if (query) {
+    let { searchInName = true, searchInUrl = true, mode } = options || {};
+    if (mode === 'name') {
+      searchInName = true;
+      searchInUrl = false;
+    } else if (mode === 'url') {
+      searchInName = false;
+      searchInUrl = true;
+    } else if (mode === 'both') {
+      searchInName = true;
+      searchInUrl = true;
+    } else if (!searchInName && !searchInUrl) {
+      searchInName = true;
+      searchInUrl = true;
+    }
+    return list.filter((dial) => {
+      const titleMatch = searchInName && (dial.title || '').toLowerCase().includes(query);
+      const urlMatch = searchInUrl && (dial.url || '').toLowerCase().includes(query);
+      return titleMatch || urlMatch;
+    });
+  }
+
+  if (activeFolderId === 'unassigned') {
+    return list.filter((dial) => !dial.folderId);
+  }
+  if (activeFolderId && activeFolderId !== 'all') {
+    return list.filter((dial) => dial.folderId === activeFolderId);
+  }
+  return list.slice();
+}
