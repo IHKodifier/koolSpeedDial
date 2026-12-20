@@ -360,7 +360,7 @@ body {
 
 .wall-grid:has(.dial-card:hover) .dial-card:not(:hover) {
   opacity: 0.6;
-  filter: brightness(0.72) saturate(0.8);
+  filter: brightness(0.27) saturate(0.8);
 }
 
 .stage:has(.dial-card:hover) .wall-reflection {
