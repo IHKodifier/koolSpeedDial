@@ -226,6 +226,14 @@ export function renderWall(dials, settings, uiState, handlers) {
   if (stageEl) {
     const scale = Math.max(60, Math.min(100, Number(settings.wallScale) || 92)) / 100;
     stageEl.style.setProperty('--wall-scale', String(scale));
+    const tileWidth = Math.max(100, Math.min(640, Number(settings.dialWidth) || 240));
+    const ratioMap = { '4:3': '4 / 3', '16:9': '16 / 9', '16:10': '16 / 10' };
+    const ratioCss = ratioMap[settings.dialAspectRatio] || '4 / 3';
+    const ratioNumMap = { '4:3': 4 / 3, '16:9': 16 / 9, '16:10': 16 / 10 };
+    const ratioNum = ratioNumMap[settings.dialAspectRatio] || 4 / 3;
+    stageEl.style.setProperty('--dial-width', `${tileWidth}px`);
+    stageEl.style.setProperty('--dial-aspect', ratioCss);
+    stageEl.dataset.aspectRatio = String(ratioNum);
   }
 
   const showQuickAddTile = !uiState.searchQuery && !uiState.isEditing;
@@ -241,7 +249,7 @@ export function renderWall(dials, settings, uiState, handlers) {
     stageEl.style.setProperty('--stage-perspective', `${perspective}px`);
   }
   if (stageEl) {
-    const dialAspect = 5 / 4;
+    const dialAspect = Number(stageEl.dataset.aspectRatio) || 4 / 3;
     const reflectionRows = settings.showReflection ? 0.36 : 0.04;
     const wallAspect = (cols * dialAspect) / (rows + reflectionRows);
     stageEl.style.setProperty('--wall-aspect', wallAspect.toFixed(3));
@@ -249,10 +257,19 @@ export function renderWall(dials, settings, uiState, handlers) {
 
   grid.classList.toggle('is-editing', uiState.isEditing);
   grid.classList.toggle('always-show-labels', Boolean(settings.alwaysShowLabels));
+  // As dialWidth increases, eat up the inter-dial gap smoothly down to 0px
+  const tileWidthPx = Math.max(100, Math.min(640, Number(settings.dialWidth) || 240));
+  const gapShrink = Math.max(0, Math.min(1, (tileWidthPx - 200) / 160));
+  const effectiveGap = Math.round(gap * (1 - gapShrink));
+  const desiredWallWidth = cols * tileWidthPx + Math.max(0, cols - 1) * effectiveGap;
+  if (stageEl) {
+    stageEl.style.setProperty('--stage-desired-width', `${desiredWallWidth}px`);
+  }
+
   grid.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
-  grid.style.gap = `${gap}px`;
+  grid.style.gap = `${effectiveGap}px`;
   reflection.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
-  reflection.style.gap = `${gap}px`;
+  reflection.style.gap = `${effectiveGap}px`;
 
   grid.replaceChildren();
   reflection.replaceChildren();
@@ -289,7 +306,7 @@ export function renderWall(dials, settings, uiState, handlers) {
       const { rotateY, translateZ } = computeColumnTransform(c, cols, settings);
       const colEl = document.createElement('div');
       colEl.className = 'wall-column';
-      colEl.style.gap = `${gap}px`;
+      colEl.style.gap = `${effectiveGap}px`;
       colEl.style.setProperty('--col-z', `${translateZ}px`);
       colEl.style.transform = `translateZ(${translateZ}px) rotateY(${rotateY}deg)`;
       columnNodes.push(colEl);

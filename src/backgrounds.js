@@ -40,7 +40,7 @@ export const BACKGROUNDS = [
     type: 'css',
     value: [
       'radial-gradient(ellipse 92% 46% at 50% 34%, rgba(112, 118, 128, 0.42) 0%, rgba(44, 48, 56, 0.24) 48%, transparent 74%)',
-      'linear-gradient(to bottom, #1f2228 0%, #181a1f 52%, #0c0d10 68%, #1d2026 68.5%, #111317 82%, #050608 100%)'
+      'linear-gradient(to bottom, #1f2228 0%, #16181d 48%, #0d0f13 78%, #050608 100%)'
     ].join(', '),
     previewStyle: 'radial-gradient(ellipse at 50% 32%, #59606b 0%, #1a1d22 58%, #0a0b0d 72%), linear-gradient(to bottom, #1e2126 0%, #1e2126 68%, #08090b 100%)',
     fallbackColor: '#0e1014',

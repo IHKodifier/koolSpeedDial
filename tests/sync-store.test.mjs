@@ -10,13 +10,20 @@ import {
   exportStateToJson,
   getChromeSyncStatus,
   handleInstallSync,
+  LOCAL_KEY,
+  LOCAL_MODIFIED_KEY,
   loadFromSync,
+  loadInitialState,
+  saveQuickDial,
+  saveToLocal,
   parseImportedJson,
   saveToSync,
   validateAndNormalizeState
 } from '../src/sync-store.js';
 import { computeColumnTransform, paginateDials } from '../src/wall-layout.js';
 import { createDefaultState, normalizeUrl } from '../src/defaults.js';
+import { getGoogleImagesLogoSearchUrl, getLogoCandidates } from '../src/thumbnails.js';
+import { backupStateToBookmarks, restoreStateFromBookmarks } from '../src/bookmark-backup.js';
 import {
   assignDialsToFolder,
   createFolderInState,
@@ -383,4 +390,232 @@ test('filterDials searches across all folders when query is non-empty', () => {
   const unassignedOnly = filterDials(state.dials, state.folders, 'unassigned', '');
   assert.equal(unassignedOnly.length, 1);
   assert.equal(unassignedOnly[0].id, 'd_unassigned');
+});
+
+
+test('handleInstallSync and loadInitialState never overwrite or shadow a delayed cloud backup', async () => {
+  const mockChrome = createMockChrome();
+
+  // Simulate fresh install while sync is still empty/hydrating
+  const installRes = await handleInstallSync(mockChrome);
+  assert.equal(installRes.restored, false);
+  assert.equal(installRes.state, null);
+  assert.equal(mockChrome.stores.local[LOCAL_KEY], undefined);
+
+  // First New Tab open still sees empty sync: must NOT push defaults to sync!
+  const firstOpen = await loadInitialState(mockChrome);
+  assert.equal(firstOpen.source, 'default');
+  assert.equal(firstOpen.isDefault, true);
+  assert.equal(mockChrome.stores.sync[META_KEY], undefined);
+
+  // Later, Chrome finishes hydrating an older cloud backup (updatedAt < default's updatedAt)
+  const oldCloud = createDefaultState();
+  oldCloud.updatedAt = 1000;
+  oldCloud.dials = [
+    { id: 'd_cloud', title: 'Cloud Dial', url: 'https://cloud.example.com', thumbnailUrl: '', folderId: 'f_work', order: 0 }
+  ];
+  await saveToSync(oldCloud, mockChrome);
+
+  const secondOpen = await loadInitialState(mockChrome);
+  assert.equal(secondOpen.source, 'sync');
+  assert.equal(secondOpen.isDefault, false);
+  assert.equal(secondOpen.state.dials.length, 1);
+  assert.equal(secondOpen.state.dials[0].title, 'Cloud Dial');
+  assert.equal(mockChrome.stores.local[LOCAL_MODIFIED_KEY], true);
+});
+
+test('saveQuickDial saves current tab into chosen folder with default info and syncs', async () => {
+  const mockChrome = createMockChrome();
+  const base = createDefaultState();
+  await saveToLocal(base, mockChrome, { markModified: true });
+
+  const res = await saveQuickDial(
+    { url: 'https://www.facebook.com', title: 'Facebook' },
+    'f_media',
+    mockChrome
+  );
+  assert.equal(res.saved, true);
+  assert.equal(res.folderName, 'Media');
+  assert.equal(res.dial.title, 'Facebook');
+  assert.equal(res.dial.url, 'https://www.facebook.com');
+  assert.equal(res.dial.folderId, 'f_media');
+
+  const synced = await loadFromSync(mockChrome);
+  assert.equal(synced.state.dials.some((d) => d.url === 'https://www.facebook.com'), true);
+
+  // Rejects unsafe / internal Chrome URLs
+  const bad = await saveQuickDial({ url: 'chrome://settings', title: 'Settings' }, '', mockChrome);
+  assert.equal(bad.saved, false);
+});
+
+test('validateAndNormalizeState clamps dialTileScale independently of grid size', () => {
+  const small = validateAndNormalizeState({ settings: { columns: 4, rows: 4, dialTileScale: 20 } });
+  assert.equal(small.settings.columns, 4);
+  assert.equal(small.settings.rows, 4);
+  assert.equal(small.settings.dialTileScale, 50);
+
+  const big = validateAndNormalizeState({ settings: { columns: 4, rows: 4, dialTileScale: 180 } });
+  assert.equal(big.settings.columns, 4);
+  assert.equal(big.settings.rows, 4);
+  assert.equal(big.settings.dialTileScale, 120);
+});
+
+test('getLogoCandidates and getGoogleImagesLogoSearchUrl return safe logo sources', () => {
+  const logos = getLogoCandidates('https://claude.ai/chat');
+  assert.ok(logos.length >= 4);
+  assert.ok(logos.some((l) => l.url.includes('clearbit.com/claude.ai')));
+  assert.ok(logos.some((l) => l.url.includes('google.com/s2/favicons')));
+
+  const googleUrl = getGoogleImagesLogoSearchUrl('https://claude.ai', 'Claude');
+  assert.ok(googleUrl.includes('tbm=isch'));
+  assert.ok(googleUrl.includes('Claude'));
+
+  assert.deepEqual(getLogoCandidates('javascript:alert(1)'), []);
+});
+
+test('manifest.json includes contextMenus permission for right-click submenu', () => {
+  const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.json'), 'utf8'));
+  assert.ok(manifest.permissions.includes('contextMenus'));
+});
+
+
+function createMockBookmarks() {
+  let nextId = 10;
+  const nodes = new Map();
+  const root = { id: '0', title: '', children: ['1', '2'] };
+  const bar = { id: '1', parentId: '0', title: 'Bookmarks Bar', children: [] };
+  const other = { id: '2', parentId: '0', title: 'Other Bookmarks', children: [] };
+  nodes.set('0', root);
+  nodes.set('1', bar);
+  nodes.set('2', other);
+
+  const materialize = (id) => {
+    const n = nodes.get(id);
+    if (!n) return null;
+    if (n.url) return { ...n };
+    return { ...n, children: (n.children || []).map(materialize).filter(Boolean) };
+  };
+
+  const removeRecursive = (id) => {
+    const n = nodes.get(id);
+    if (!n) return;
+    if (n.children) {
+      for (const cid of [...n.children]) removeRecursive(cid);
+    }
+    const parent = nodes.get(n.parentId);
+    if (parent?.children) {
+      parent.children = parent.children.filter((cid) => cid !== id);
+    }
+    nodes.delete(id);
+  };
+
+  return {
+    getTree(cb) {
+      cb([materialize('0')]);
+    },
+    getChildren(id, cb) {
+      const n = nodes.get(id);
+      cb((n?.children || []).map((cid) => ({ ...nodes.get(cid) })));
+    },
+    create({ parentId, title, url }, cb) {
+      const id = String(nextId++);
+      let storedUrl = url;
+      if (storedUrl && /^https?:\/\/[^/]+$/.test(storedUrl)) storedUrl = storedUrl + '/';
+      const node = storedUrl ? { id, parentId, title, url: storedUrl } : { id, parentId, title, children: [] };
+      nodes.set(id, node);
+      const parent = nodes.get(parentId);
+      parent.children.push(id);
+      cb({ ...node });
+    },
+    remove(id, cb) {
+      removeRecursive(id);
+      cb?.();
+    },
+    removeTree(id, cb) {
+      removeRecursive(id);
+      cb?.();
+    }
+  };
+}
+
+test('bookmark backup survives full uninstall/reinstall with empty local and sync storage', async () => {
+  const bookmarks = createMockBookmarks();
+  const originalChrome = { ...createMockChrome(), bookmarks };
+
+  const state = createDefaultState();
+  state.settings.dialWidth = 280;
+  state.settings.dialAspectRatio = '16:9';
+  state.settings.theme = 'retro';
+  state.folders = [
+    { id: 'f_ai', name: 'AI Tools', order: 0 },
+    { id: 'f_social', name: 'Social', order: 1 }
+  ];
+  state.dials = [
+    {
+      id: 'd_claude',
+      title: 'Claude',
+      url: 'https://claude.ai',
+      thumbnailUrl: 'https://logo.clearbit.com/claude.ai?size=256',
+      folderId: 'f_ai',
+      order: 0
+    },
+    {
+      id: 'd_fb',
+      title: 'Facebook',
+      url: 'https://www.facebook.com',
+      thumbnailUrl: '',
+      folderId: 'f_social',
+      order: 1
+    }
+  ];
+
+  // Add a normal user bookmark in Bookmarks Bar (Ctrl+D style) — must NEVER leak into Speed Dial
+  await new Promise((r) => bookmarks.create({ parentId: '1', title: 'Private Site', url: 'https://private.example.com' }, r));
+
+  const backedUp = await backupStateToBookmarks(state, originalChrome);
+  assert.equal(backedUp.folderCount, 2);
+  assert.equal(backedUp.dialCount, 2);
+
+  // Simulate uninstall + reinstall: brand new empty local & sync storage, same Chrome Bookmarks!
+  const reinstalledChrome = { ...createMockChrome(), bookmarks };
+  const installRes = await handleInstallSync(reinstalledChrome);
+  assert.equal(installRes.restored, true);
+  assert.equal(installRes.source, 'bookmarks');
+  assert.equal(installRes.state.folders.length, 2);
+  assert.equal(installRes.state.dials.length, 2);
+  assert.equal(installRes.state.settings.dialWidth, 280);
+  assert.equal(installRes.state.settings.dialAspectRatio, '16:9');
+  assert.equal(installRes.state.settings.theme, 'retro');
+  assert.equal(
+    installRes.state.dials.find((d) => d.title === 'Claude').thumbnailUrl,
+    'https://logo.clearbit.com/claude.ai?size=256'
+  );
+  assert.equal(
+    installRes.state.dials.find((d) => d.title === 'Facebook').folderId,
+    'f_social'
+  );
+
+  // Also test direct restoreStateFromBookmarks
+  const direct = await restoreStateFromBookmarks(reinstalledChrome);
+  assert.equal(direct.dialCount, 2);
+  assert.equal(direct.state.dials.some((d) => d.url === 'https://private.example.com'), false);
+});
+
+test('validateAndNormalizeState clamps dialWidth and validates dialAspectRatio', () => {
+  const low = validateAndNormalizeState({ settings: { dialWidth: 50, dialAspectRatio: '16:10' } });
+  assert.equal(low.settings.dialWidth, 100);
+  assert.equal(low.settings.dialAspectRatio, '16:10');
+
+  const high = validateAndNormalizeState({ settings: { dialWidth: 999, dialAspectRatio: '21:9' } });
+  assert.equal(high.settings.dialWidth, 640);
+  assert.equal(high.settings.dialAspectRatio, '4:3');
+
+  const wide = validateAndNormalizeState({ settings: { dialWidth: 320, dialAspectRatio: '16:9' } });
+  assert.equal(wide.settings.dialWidth, 320);
+  assert.equal(wide.settings.dialAspectRatio, '16:9');
+});
+
+test('manifest.json includes bookmarks permission for uninstall-proof backup', () => {
+  const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.json'), 'utf8'));
+  assert.ok(manifest.permissions.includes('bookmarks'));
 });

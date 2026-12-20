@@ -9,10 +9,9 @@ html[data-theme="modern"] #stage-floor {
   background: linear-gradient(
     to bottom,
     transparent 0%,
-    transparent 70%,
-    rgba(160, 190, 255, 0.035) 70.6%,
-    rgba(6, 10, 20, 0.58) 84%,
-    rgba(3, 5, 10, 0.86) 100%
+    transparent 55%,
+    rgba(6, 10, 20, 0.36) 80%,
+    rgba(3, 5, 10, 0.72) 100%
   );
 }
 
@@ -88,15 +87,13 @@ html[data-theme="retro"] #bg-scrim {
 }
 
 html[data-theme="retro"] #stage-floor {
-  background:
-    linear-gradient(
-      to bottom,
-      transparent 0%,
-      transparent 70%,
-      rgba(255, 255, 255, 0.05) 70.6%,
-      rgba(20, 24, 34, 0.62) 84%,
-      rgba(6, 8, 12, 0.9) 100%
-    );
+  background: linear-gradient(
+    to bottom,
+    transparent 0%,
+    transparent 55%,
+    rgba(20, 24, 34, 0.38) 80%,
+    rgba(6, 8, 12, 0.76) 100%
+  );
 }
 
 html[data-theme="retro"] .folder-pill-bar {

@@ -1,6 +1,11 @@
 import { BACKGROUNDS, BACKGROUND_CATEGORIES } from './backgrounds.js';
 import { createDefaultState, generateId, isSafeHttpUrl, normalizeUrl } from './defaults.js';
 import {
+  backupStateToBookmarks,
+  isBookmarksAvailable,
+  restoreStateFromBookmarks
+} from './bookmark-backup.js';
+import {
   SYNC_QUOTA_BYTES,
   consumeInstallNotice,
   estimateStateBytes,
@@ -21,7 +26,13 @@ import {
   moveFolderInState,
   renameFolderInState
 } from './folder-ops.js';
-import { getBrandGradient, getFaviconUrl, getHostname } from './thumbnails.js';
+import {
+  getBrandGradient,
+  getFaviconUrl,
+  getGoogleImagesLogoSearchUrl,
+  getHostname,
+  getLogoCandidates
+} from './thumbnails.js';
 import { SIZE_CONFIG } from './wall-layout.js';
 import {
   applyThemeAndBackground,
@@ -36,6 +47,10 @@ let appState = createDefaultState();
 let syncStatus = { status: 'preview', email: '', canSync: false };
 let lastSyncMeta = null;
 let syncTimer = null;
+let bookmarkBackupTimer = null;
+let localIsUntouchedDefault = false;
+let logoDebounceTimer = null;
+let lastLogoQueryKey = '';
 
 const uiState = {
   isEditing: false,
@@ -179,16 +194,19 @@ function syncSettingsModalControls() {
   document.querySelectorAll('#settings-hover-selector button').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.hover === (s.hoverEffect || 'spotlight'));
   });
+  document.querySelectorAll('#settings-aspect-selector button').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.aspect === (s.dialAspectRatio || '4:3'));
+  });
 
-  const colsInput = document.getElementById('setting-columns');
   const rowsInput = document.getElementById('setting-rows');
+  const dialWidthInput = document.getElementById('setting-dial-width');
   const scaleInput = document.getElementById('setting-wall-scale');
   const curveInput = document.getElementById('setting-curve');
   const reflInput = document.getElementById('setting-reflection');
   const labelsInput = document.getElementById('setting-always-labels');
 
-  if (colsInput) colsInput.value = String(s.columns);
   if (rowsInput) rowsInput.value = String(s.rows);
+  if (dialWidthInput) dialWidthInput.value = String(s.dialWidth ?? 240);
   if (scaleInput) scaleInput.value = String(s.wallScale);
   if (curveInput) curveInput.value = String(s.curveIntensity);
   if (reflInput) reflInput.checked = Boolean(s.showReflection);
@@ -198,8 +216,8 @@ function syncSettingsModalControls() {
     const el = document.getElementById(id);
     if (el) el.textContent = val;
   };
-  setText('val-columns', String(s.columns));
   setText('val-rows', String(s.rows));
+  setText('val-dial-width', `${s.dialWidth ?? 240}px`);
   setText('val-wall-scale', `${s.wallScale}%`);
   setText('val-curve', `${s.curveIntensity}%`);
 }
@@ -208,8 +226,15 @@ function applySizePreset(sizeKey) {
   const cfg = SIZE_CONFIG[sizeKey];
   if (!cfg) return;
   appState.settings.dialSize = sizeKey;
+  const presetWidths = {
+    large: 300,
+    medium: 240,
+    small: 196,
+    compact: 164
+  };
   appState.settings.columns = cfg.cols;
   appState.settings.rows = cfg.rows;
+  appState.settings.dialWidth = presetWidths[sizeKey] || 240;
   uiState.pageIndex = 0;
   persistState({ sync: true });
   renderAll();
@@ -228,12 +253,23 @@ function updateQuotaDisplay() {
 }
 
 async function persistState({ sync = true } = {}) {
+  localIsUntouchedDefault = false;
   appState.updatedAt = Date.now();
-  appState = await saveToLocal(appState, chromeApi);
+  appState = await saveToLocal(appState, chromeApi, { markModified: true });
   updateQuotaDisplay();
 
-  if (!sync || !syncStatus.canSync) return;
+  if (!sync) return;
   clearTimeout(syncTimer);
+  if (isBookmarksAvailable(chromeApi)) {
+    clearTimeout(bookmarkBackupTimer);
+    bookmarkBackupTimer = setTimeout(() => {
+      backupStateToBookmarks(appState, chromeApi).catch((err) => {
+        console.warn('Kool Speed Dial bookmark backup failed:', err);
+      });
+    }, 1200);
+  }
+
+  if (!syncStatus.canSync) return;
   syncTimer = setTimeout(async () => {
     try {
       const res = await saveToSync(appState, chromeApi);
@@ -279,6 +315,7 @@ function openDialModal(dialId) {
   }
 
   refreshDialModalPreview();
+  refreshLogoPicker({ force: true });
   modal.classList.remove('hidden');
   urlInput.focus();
 }
@@ -329,6 +366,105 @@ function refreshDialModalPreview() {
     title,
     thumbnailUrl: thumb
   });
+}
+
+function syncLogoPickerSelection() {
+  const thumbVal = (document.getElementById('dial-thumb-input')?.value || '').trim();
+  document.querySelectorAll('#logo-picker-grid .logo-option').forEach((btn) => {
+    btn.classList.toggle('active', Boolean(thumbVal) && btn.dataset.logoUrl === thumbVal);
+  });
+}
+
+function refreshLogoPicker({ force = false } = {}) {
+  const grid = document.getElementById('logo-picker-grid');
+  const googleLink = document.getElementById('btn-google-logos');
+  if (!grid) return;
+
+  const rawUrl = document.getElementById('dial-url-input')?.value || '';
+  const normUrl = normalizeUrl(rawUrl);
+  const title = document.getElementById('dial-title-input')?.value.trim() || '';
+
+  if (googleLink) {
+    googleLink.href = getGoogleImagesLogoSearchUrl(normUrl || rawUrl, title);
+  }
+
+  if (!normUrl) {
+    lastLogoQueryKey = '';
+    grid.replaceChildren();
+    const empty = document.createElement('div');
+    empty.className = 'logo-picker-empty';
+    empty.textContent = 'Type a website URL to see logo options.';
+    grid.appendChild(empty);
+    return;
+  }
+
+  const queryKey = normUrl;
+  if (!force && queryKey === lastLogoQueryKey) {
+    syncLogoPickerSelection();
+    return;
+  }
+  lastLogoQueryKey = queryKey;
+
+  const candidates = getLogoCandidates(normUrl);
+  grid.replaceChildren();
+  if (!candidates.length) {
+    const empty = document.createElement('div');
+    empty.className = 'logo-picker-empty';
+    empty.textContent = 'No logo sources available for this URL.';
+    grid.appendChild(empty);
+    return;
+  }
+
+  const currentThumb = (document.getElementById('dial-thumb-input')?.value || '').trim();
+  let loadedCount = 0;
+
+  for (const cand of candidates) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'logo-option';
+    btn.dataset.logoUrl = cand.url;
+    if (currentThumb && currentThumb === cand.url) {
+      btn.classList.add('active');
+    }
+    btn.title = `Use ${cand.label}`;
+
+    const img = document.createElement('img');
+    img.alt = cand.label;
+    img.loading = 'eager';
+    img.src = cand.url;
+
+    const label = document.createElement('span');
+    label.className = 'logo-option-label';
+    label.textContent = cand.label;
+
+    img.addEventListener('error', () => {
+      btn.remove();
+      if (grid.children.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'logo-picker-empty';
+        empty.textContent = 'No direct logos found. Try "Search Google Images" below.';
+        grid.appendChild(empty);
+      }
+    });
+    img.addEventListener('load', () => {
+      // Hide tiny broken 1x1 or 16x16 tracking images if a better option exists
+      if (img.naturalWidth < 16 || img.naturalHeight < 16) {
+        btn.remove();
+        return;
+      }
+      loadedCount += 1;
+    });
+
+    btn.addEventListener('click', () => {
+      const thumbInput = document.getElementById('dial-thumb-input');
+      if (thumbInput) thumbInput.value = cand.url;
+      syncLogoPickerSelection();
+      refreshDialModalPreview();
+    });
+
+    btn.append(img, label);
+    grid.appendChild(btn);
+  }
 }
 
 function saveDialFromModal(e) {
@@ -991,41 +1127,83 @@ function closeAllModals() {
 // ============================================================
 async function handleExplicitBackup() {
   syncStatus = await getChromeSyncStatus(chromeApi);
-  if (!syncStatus.canSync) {
-    renderSyncStatus(syncStatus, lastSyncMeta);
-    showToast('Sign into Chrome and enable Sync first.', 'error');
-    return;
+  localIsUntouchedDefault = false;
+  appState.updatedAt = Date.now();
+  await saveToLocal(appState, chromeApi, { markModified: true });
+
+  let syncedOk = false;
+  let bookmarksOk = false;
+  let bmError = '';
+  let syncError = '';
+
+  if (syncStatus.canSync) {
+    try {
+      const res = await saveToSync(appState, chromeApi);
+      lastSyncMeta = res.meta;
+      syncedOk = true;
+    } catch (err) {
+      syncError = err?.message || String(err);
+      console.warn('Chrome sync backup failed:', err);
+    }
   }
-  try {
-    appState.updatedAt = Date.now();
-    await saveToLocal(appState, chromeApi);
-    const res = await saveToSync(appState, chromeApi);
-    lastSyncMeta = res.meta;
-    renderSyncStatus(syncStatus, lastSyncMeta);
-    showToast('Backed up to your Chrome account!');
-  } catch (err) {
-    showToast(err.message || 'Backup failed.', 'error');
+
+  if (isBookmarksAvailable(chromeApi)) {
+    try {
+      await backupStateToBookmarks(appState, chromeApi);
+      bookmarksOk = true;
+    } catch (err) {
+      bmError = err?.message || String(err);
+      console.warn('Bookmark backup failed:', err);
+    }
+  } else {
+    bmError = 'Bookmarks permission missing — reload extension.';
+  }
+
+  renderSyncStatus(syncStatus, lastSyncMeta);
+  if (syncedOk && bookmarksOk) {
+    showToast(`Backed up ${appState.dials.length} dials & ${appState.folders.length} folders to Sync + Bookmarks!`);
+  } else if (bookmarksOk) {
+    showToast(`Backed up ${appState.dials.length} dials & ${appState.folders.length} folders to Chrome Bookmarks!`);
+  } else if (syncedOk) {
+    showToast(`Backed up to Chrome Sync only (Bookmarks: ${bmError || 'unavailable'}).`, 'error');
+  } else {
+    showToast(`Backup failed: ${bmError || syncError || 'Unknown error'}`, 'error');
   }
 }
 
 async function handleExplicitRestore() {
   syncStatus = await getChromeSyncStatus(chromeApi);
-  if (!syncStatus.canSync) {
-    renderSyncStatus(syncStatus, lastSyncMeta);
-    showToast('Sign into Chrome and enable Sync first.', 'error');
-    return;
-  }
   try {
-    const synced = await loadFromSync(chromeApi);
-    if (!synced?.state) {
-      showToast('No saved Kool Speed Dial backup found in this Chrome account.', 'error');
+    let synced = null;
+    try {
+      synced = await loadFromSync(chromeApi);
+    } catch {
+      synced = null;
+    }
+    if (synced?.state) {
+      localIsUntouchedDefault = false;
+      appState = await saveToLocal(synced.state, chromeApi, { markModified: true });
+      lastSyncMeta = synced.meta;
+      uiState.pageIndex = 0;
+      renderAll();
+      showToast(`Restored ${appState.dials.length} dials & ${appState.folders.length} folders from Chrome Sync!`);
       return;
     }
-    appState = await saveToLocal(synced.state, chromeApi);
-    lastSyncMeta = synced.meta;
-    uiState.pageIndex = 0;
-    renderAll();
-    showToast(`Restored ${appState.dials.length} dials from your Chrome account!`);
+
+    if (isBookmarksAvailable(chromeApi)) {
+      const bmBackup = await restoreStateFromBookmarks(chromeApi);
+      if (bmBackup?.state) {
+        localIsUntouchedDefault = false;
+        appState = await saveToLocal(bmBackup.state, chromeApi, { markModified: true });
+        uiState.pageIndex = 0;
+        renderAll();
+        showToast(`Restored ${appState.dials.length} dials & ${appState.folders.length} folders from Chrome Bookmarks!`);
+        return;
+      }
+    }
+
+    renderSyncStatus(syncStatus, lastSyncMeta);
+    showToast('No saved Kool Speed Dial backup found in Chrome Sync or Bookmarks.', 'error');
   } catch (err) {
     showToast(err.message || 'Restore failed.', 'error');
   }
@@ -1110,6 +1288,15 @@ function bindEvents() {
       renderAll();
     });
   });
+  document.querySelectorAll('#settings-aspect-selector button').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      appState.settings.dialAspectRatio = ['4:3', '16:9', '16:10'].includes(btn.dataset.aspect)
+        ? btn.dataset.aspect
+        : '4:3';
+      persistState({ sync: true });
+      renderAll();
+    });
+  });
 
   // Delegated cursor tracking for Spotlight hover animation
   document.getElementById('wall-grid')?.addEventListener('pointermove', (e) => {
@@ -1132,12 +1319,10 @@ function bindEvents() {
       renderAll();
     });
   };
-  bindRangeSetting('setting-columns', 'columns', () => {
-    uiState.pageIndex = 0;
-  });
   bindRangeSetting('setting-rows', 'rows', () => {
     uiState.pageIndex = 0;
   });
+  bindRangeSetting('setting-dial-width', 'dialWidth');
   bindRangeSetting('setting-wall-scale', 'wallScale');
   bindRangeSetting('setting-curve', 'curveIntensity');
 
@@ -1251,9 +1436,42 @@ function bindEvents() {
 
   // Dial form
   document.getElementById('dial-form')?.addEventListener('submit', saveDialFromModal);
-  document.getElementById('btn-refresh-preview')?.addEventListener('click', refreshDialModalPreview);
-  document.getElementById('dial-url-input')?.addEventListener('blur', refreshDialModalPreview);
-  document.getElementById('dial-thumb-input')?.addEventListener('blur', refreshDialModalPreview);
+  document.getElementById('btn-refresh-preview')?.addEventListener('click', () => {
+    refreshDialModalPreview();
+    refreshLogoPicker({ force: true });
+  });
+  document.getElementById('btn-refresh-logos')?.addEventListener('click', () => {
+    refreshLogoPicker({ force: true });
+  });
+  document.getElementById('btn-use-screenshot')?.addEventListener('click', () => {
+    const thumbInput = document.getElementById('dial-thumb-input');
+    if (thumbInput) thumbInput.value = '';
+    syncLogoPickerSelection();
+    refreshDialModalPreview();
+  });
+  document.getElementById('dial-url-input')?.addEventListener('input', () => {
+    clearTimeout(logoDebounceTimer);
+    logoDebounceTimer = setTimeout(() => {
+      refreshLogoPicker();
+      refreshDialModalPreview();
+    }, 320);
+  });
+  document.getElementById('dial-url-input')?.addEventListener('blur', () => {
+    refreshDialModalPreview();
+    refreshLogoPicker();
+  });
+  document.getElementById('dial-title-input')?.addEventListener('input', () => {
+    const googleLink = document.getElementById('btn-google-logos');
+    if (googleLink) {
+      const rawUrl = document.getElementById('dial-url-input')?.value || '';
+      const title = document.getElementById('dial-title-input')?.value.trim() || '';
+      googleLink.href = getGoogleImagesLogoSearchUrl(normalizeUrl(rawUrl) || rawUrl, title);
+    }
+  });
+  document.getElementById('dial-thumb-input')?.addEventListener('blur', () => {
+    syncLogoPickerSelection();
+    refreshDialModalPreview();
+  });
   document.getElementById('btn-delete-dial')?.addEventListener('click', () => {
     if (uiState.editingDialId) deleteDial(uiState.editingDialId);
   });
@@ -1393,16 +1611,30 @@ function bindEvents() {
     showToast('Reset to default dials.');
   });
 
-  // Live sync updates from other devices
+  // Live sync updates from other devices & quick-add context menu saves
   chromeApi?.storage?.onChanged?.addListener(async (changes, areaName) => {
+    if (areaName === 'local' && changes.ksd_local_state?.newValue) {
+      const incoming = validateAndNormalizeState(changes.ksd_local_state.newValue);
+      if (incoming.updatedAt > appState.updatedAt) {
+        appState = incoming;
+        localIsUntouchedDefault = false;
+        renderAll();
+      }
+      return;
+    }
     if (areaName !== 'sync' || !changes.ksd_meta) return;
     const incomingMeta = changes.ksd_meta.newValue;
-    if (!incomingMeta || incomingMeta.updatedAt <= appState.updatedAt) return;
+    if (!incomingMeta) return;
+    if (!localIsUntouchedDefault && incomingMeta.updatedAt <= appState.updatedAt) return;
     try {
       const synced = await loadFromSync(chromeApi);
-      if (synced?.state && synced.state.updatedAt > appState.updatedAt) {
+      if (
+        synced?.state &&
+        (localIsUntouchedDefault || synced.state.updatedAt > appState.updatedAt)
+      ) {
         appState = validateAndNormalizeState(synced.state);
-        await saveToLocal(appState, chromeApi);
+        localIsUntouchedDefault = false;
+        await saveToLocal(appState, chromeApi, { markModified: true });
         lastSyncMeta = synced.meta;
         renderAll();
       }
@@ -1418,12 +1650,14 @@ async function init() {
   const initial = await loadInitialState(chromeApi);
   appState = initial.state;
   lastSyncMeta = initial.meta;
+  localIsUntouchedDefault = Boolean(initial.isDefault);
   renderAll();
 
   const notice = await consumeInstallNotice(chromeApi);
   if (notice?.type === 'restored') {
+    const fromLabel = notice.source === 'bookmarks' ? 'Chrome Bookmarks backup' : 'your Chrome account';
     showToast(
-      `Welcome back! Restored ${notice.dialCount} speed dials & ${notice.folderCount} folders from your Chrome account.`
+      `Welcome back! Restored ${notice.dialCount} speed dials & ${notice.folderCount} folders from ${fromLabel}.`
     );
   }
 }

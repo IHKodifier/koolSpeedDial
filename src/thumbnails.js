@@ -1,4 +1,4 @@
-import { isSafeHttpUrl } from './defaults.js';
+﻿import { isSafeHttpUrl } from './defaults.js';
 
 const BRAND_PALETTES = [
   ['#1f3b73', '#3b82f6'],
@@ -14,6 +14,14 @@ const BRAND_PALETTES = [
 export function getHostname(rawUrl) {
   try {
     return new URL(rawUrl).hostname.replace(/^www\./, '');
+  } catch {
+    return '';
+  }
+}
+
+export function getOrigin(rawUrl) {
+  try {
+    return new URL(rawUrl).origin;
   } catch {
     return '';
   }
@@ -36,6 +44,41 @@ export function getFaviconUrl(rawUrl) {
   const host = getHostname(rawUrl);
   if (!host) return '';
   return `https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=128`;
+}
+
+export function getLogoCandidates(rawUrl) {
+  const host = getHostname(rawUrl);
+  const origin = getOrigin(rawUrl);
+  if (!host) return [];
+  const encHost = encodeURIComponent(host);
+  const candidates = [
+    { id: 'clearbit', label: 'Brand Logo', url: `https://logo.clearbit.com/${encHost}?size=256` },
+    { id: 'google-256', label: 'HD Icon', url: `https://www.google.com/s2/favicons?domain=${encHost}&sz=256` },
+    { id: 'iconhorse', label: 'Icon Horse', url: `https://icon.horse/icon/${encHost}` },
+    { id: 'ddg', label: 'DuckDuckGo', url: `https://icons.duckduckgo.com/ip3/${encHost}.ico` }
+  ];
+  if (origin && isSafeHttpUrl(origin)) {
+    candidates.push(
+      { id: 'apple-touch', label: 'Touch Icon', url: `${origin}/apple-touch-icon.png` },
+      { id: 'apple-pre', label: 'Apple Icon', url: `${origin}/apple-touch-icon-precomposed.png` },
+      { id: 'favicon-svg', label: 'SVG Icon', url: `${origin}/favicon.svg` },
+      { id: 'favicon-ico', label: 'Site Favicon', url: `${origin}/favicon.ico` }
+    );
+  }
+  const seen = new Set();
+  return candidates.filter((item) => {
+    if (!isSafeHttpUrl(item.url) || seen.has(item.url)) return false;
+    seen.add(item.url);
+    return true;
+  });
+}
+
+export function getGoogleImagesLogoSearchUrl(rawUrl, title = '') {
+  const host = getHostname(rawUrl);
+  const baseName = (title || '').trim() || (host ? host.split('.')[0] : '');
+  if (!baseName) return 'https://www.google.com/imghp';
+  const query = `${baseName} logo icon transparent png`;
+  return `https://www.google.com/search?tbm=isch&q=${encodeURIComponent(query)}`;
 }
 
 export function getBrandGradient(rawUrl, title = '') {

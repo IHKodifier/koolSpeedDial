@@ -150,50 +150,69 @@
 
   <!-- Add / Edit Speed Dial Modal -->
   <div id="dial-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="dial-modal-title">
-    <div class="modal-card">
+    <div class="modal-card modal-dial">
       <div class="modal-header">
         <h2 id="dial-modal-title">Add Speed Dial</h2>
         <button type="button" class="modal-close" data-close-modal="dial-modal" aria-label="Close">✕</button>
       </div>
       <form id="dial-form" class="modal-body">
-        <div class="dial-preview-row">
-          <div class="dial-preview-box" id="dial-preview-box">
-            <img id="dial-preview-img" alt="" class="hidden" />
-            <div id="dial-preview-fallback" class="dial-fallback">
-              <span class="dial-monogram" id="dial-preview-monogram">KS</span>
+        <div class="dial-modal-layout">
+          <div class="dial-form-col">
+            <div class="dial-preview-row">
+              <div class="dial-preview-box" id="dial-preview-box">
+                <img id="dial-preview-img" alt="" class="hidden" />
+                <div id="dial-preview-fallback" class="dial-fallback">
+                  <span class="dial-monogram" id="dial-preview-monogram">KS</span>
+                </div>
+              </div>
+              <div class="dial-preview-meta">
+                <p class="hint-text">Pick a crisp brand logo on the right, or leave blank to auto-fetch a page preview.</p>
+                <button type="button" id="btn-refresh-preview" class="pill-btn pill-compact">Refresh Preview</button>
+              </div>
             </div>
+
+            <label class="field">
+              <span>URL *</span>
+              <input type="text" id="dial-url-input" placeholder="https://example.com" required />
+            </label>
+
+            <label class="field">
+              <span>Name</span>
+              <input type="text" id="dial-title-input" placeholder="Friendly name (e.g. GitHub)" maxlength="80" />
+            </label>
+
+            <div class="field-row">
+              <label class="field">
+                <span>Folder</span>
+                <select id="dial-folder-select"></select>
+              </label>
+              <div class="field field-inline-btn">
+                <span>&nbsp;</span>
+                <button type="button" id="btn-inline-new-folder" class="pill-btn">+ Folder</button>
+              </div>
+            </div>
+
+            <label class="field">
+              <span>Custom Logo / Thumbnail URL (optional)</span>
+              <input type="text" id="dial-thumb-input" placeholder="https://.../logo.png" />
+            </label>
           </div>
-          <div class="dial-preview-meta">
-            <p class="hint-text">Auto-fetches a live website preview unless you provide a custom Thumbnail URL below.</p>
-            <button type="button" id="btn-refresh-preview" class="pill-btn pill-compact">Refresh Preview</button>
-          </div>
+
+          <aside class="dial-logos-col" aria-label="Logo suggestions">
+            <div class="dial-logos-header">
+              <span class="dial-logos-title">Suggested Logos</span>
+              <button type="button" id="btn-refresh-logos" class="pill-btn pill-compact">Find Logos</button>
+            </div>
+            <p class="dial-logos-hint">Enter a URL to load official brand logos and high-res icons.</p>
+            <div id="logo-picker-grid" class="logo-picker-grid">
+              <div class="logo-picker-empty">Type a website URL to see logo options.</div>
+            </div>
+            <div class="logo-picker-actions">
+              <button type="button" id="btn-use-screenshot" class="pill-btn pill-compact">Use Page Screenshot</button>
+              <a id="btn-google-logos" class="pill-btn pill-compact" href="https://www.google.com/imghp" target="_blank" rel="noopener noreferrer">Search Google Images ↗</a>
+            </div>
+          </aside>
         </div>
-
-        <label class="field">
-          <span>URL *</span>
-          <input type="text" id="dial-url-input" placeholder="https://example.com" required />
-        </label>
-
-        <label class="field">
-          <span>Name</span>
-          <input type="text" id="dial-title-input" placeholder="Friendly name (e.g. GitHub)" maxlength="80" />
-        </label>
-
-        <div class="field-row">
-          <label class="field">
-            <span>Folder</span>
-            <select id="dial-folder-select"></select>
-          </label>
-          <div class="field field-inline-btn">
-            <span>&nbsp;</span>
-            <button type="button" id="btn-inline-new-folder" class="pill-btn">+ Folder</button>
-          </div>
-        </div>
-
-        <label class="field">
-          <span>Custom Thumbnail URL (optional)</span>
-          <input type="text" id="dial-thumb-input" placeholder="https://.../preview.png" />
-        </label>
 
         <div class="modal-footer">
           <button type="button" id="btn-delete-dial" class="pill-btn pill-danger hidden">Delete</button>
@@ -326,8 +345,8 @@
         </div>
 
         <div class="sync-actions-grid">
-          <button type="button" id="btn-backup-now" class="pill-btn pill-primary">Backup to Chrome Account</button>
-          <button type="button" id="btn-restore-now" class="pill-btn">Restore from Chrome Account</button>
+          <button type="button" id="btn-backup-now" class="pill-btn pill-primary">Backup (Sync + Bookmarks)</button>
+          <button type="button" id="btn-restore-now" class="pill-btn">Restore Backup</button>
           <button type="button" id="btn-export-json" class="pill-btn">Export JSON File</button>
           <label class="pill-btn file-btn">
             Import JSON File
@@ -379,14 +398,25 @@
           </div>
         </div>
 
+        <div class="field">
+          <span>Dial Aspect Ratio</span>
+          <div class="segmented-size" id="settings-aspect-selector" role="group" aria-label="Dial Aspect Ratio">
+            <button type="button" data-aspect="4:3">4:3</button>
+            <button type="button" data-aspect="16:9">16:9</button>
+            <button type="button" data-aspect="16:10">16:10</button>
+          </div>
+        </div>
+
         <div class="settings-grid">
           <label class="slider-field">
             <div class="slider-header">
-              <span>Dials per Row</span>
-              <span id="val-columns" class="slider-val">4</span>
+              <span>Dial Width (px)</span>
+              <span id="val-dial-width" class="slider-val">240px</span>
             </div>
-            <input type="range" id="setting-columns" class="range-input" min="2" max="8" step="1" />
+            <input type="range" id="setting-dial-width" class="range-input" min="100" max="640" step="4" />
           </label>
+
+
 
           <label class="slider-field">
             <div class="slider-header">
@@ -398,7 +428,7 @@
 
           <label class="slider-field">
             <div class="slider-header">
-              <span>Dial Size / Wall Scale</span>
+              <span>Overall Wall Scale</span>
               <span id="val-wall-scale" class="slider-val">92%</span>
             </div>
             <input type="range" id="setting-wall-scale" class="range-input" min="60" max="100" step="2" />

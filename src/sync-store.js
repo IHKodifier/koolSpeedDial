@@ -1,4 +1,4 @@
-import {
+﻿import {
   SCHEMA_VERSION,
   DEFAULT_SETTINGS,
   createDefaultState,
@@ -6,12 +6,18 @@ import {
   isSafeHttpUrl,
   normalizeUrl
 } from './defaults.js';
+import {
+  backupStateToBookmarks,
+  isBookmarksAvailable,
+  restoreStateFromBookmarks
+} from './bookmark-backup.js';
 
 export const SYNC_QUOTA_BYTES = 102400;
-export const CHUNK_BYTE_LIMIT = 6200;
+export const CHUNK_BYTE_LIMIT = 4500;
 export const META_KEY = 'ksd_meta';
 export const CHUNK_PREFIX = 'ksd_c_';
 export const LOCAL_KEY = 'ksd_local_state';
+export const LOCAL_MODIFIED_KEY = 'ksd_local_modified';
 export const INSTALL_NOTICE_KEY = 'ksd_install_notice';
 
 const encoder = new TextEncoder();
@@ -39,7 +45,16 @@ function splitUtf8Chunks(text, maxBytes = CHUNK_BYTE_LIMIT) {
     if (end === offset) {
       end = Math.min(offset + maxBytes, bytes.length);
     }
-    chunks.push(decoder.decode(bytes.subarray(offset, end)));
+    let chunk = decoder.decode(bytes.subarray(offset, end));
+    // Guard against JSON.stringify quote-escaping expansion exceeding Chrome's 8192-byte item limit
+    while (encoder.encode(JSON.stringify(chunk)).length > 7600 && end > offset + 1) {
+      end = offset + Math.floor((end - offset) * 0.85);
+      while (end > offset && (bytes[end] & 0xc0) === 0x80) {
+        end--;
+      }
+      chunk = decoder.decode(bytes.subarray(offset, end));
+    }
+    chunks.push(chunk);
     offset = end;
   }
   return chunks.length ? chunks : [''];
@@ -63,6 +78,11 @@ export function validateAndNormalizeState(raw) {
   const columns = clamp(rawSettings.columns, 2, 8, presetCols);
   const rows = clamp(rawSettings.rows, 1, 6, presetRows);
   const wallScale = clamp(rawSettings.wallScale, 60, 100, DEFAULT_SETTINGS.wallScale);
+  const dialTileScale = clamp(rawSettings.dialTileScale, 50, 120, DEFAULT_SETTINGS.dialTileScale);
+  const dialWidth = clamp(rawSettings.dialWidth, 100, 640, DEFAULT_SETTINGS.dialWidth);
+  const dialAspectRatio = ['4:3', '16:9', '16:10'].includes(rawSettings.dialAspectRatio)
+    ? rawSettings.dialAspectRatio
+    : DEFAULT_SETTINGS.dialAspectRatio;
   const curveIntensity = clamp(rawSettings.curveIntensity, 0, 200, DEFAULT_SETTINGS.curveIntensity);
   const alwaysShowLabels =
     typeof rawSettings.alwaysShowLabels === 'boolean'
@@ -153,6 +173,9 @@ export function validateAndNormalizeState(raw) {
       columns,
       rows,
       wallScale,
+      dialTileScale,
+      dialWidth,
+      dialAspectRatio,
       curveIntensity,
       alwaysShowLabels,
       hoverEffect,
@@ -290,13 +313,38 @@ export async function saveToSync(state, chromeApi = globalThis.chrome) {
   return { meta, byteSize, quotaBytes: SYNC_QUOTA_BYTES };
 }
 
-export async function saveToLocal(state, chromeApi = globalThis.chrome) {
+export async function hasUserModifiedLocal(chromeApi = globalThis.chrome) {
+  const localArea = getStorageArea(chromeApi, 'local');
+  if (localArea) {
+    const res = await callChrome(localArea.get.bind(localArea), [LOCAL_MODIFIED_KEY]);
+    return Boolean(res?.[LOCAL_MODIFIED_KEY]);
+  }
+  if (typeof globalThis.localStorage !== 'undefined') {
+    return globalThis.localStorage.getItem(LOCAL_MODIFIED_KEY) === '1';
+  }
+  return false;
+}
+
+export async function setUserModifiedLocal(modified, chromeApi = globalThis.chrome) {
+  const localArea = getStorageArea(chromeApi, 'local');
+  if (localArea) {
+    await callChrome(localArea.set.bind(localArea), { [LOCAL_MODIFIED_KEY]: Boolean(modified) });
+  } else if (typeof globalThis.localStorage !== 'undefined') {
+    if (modified) globalThis.localStorage.setItem(LOCAL_MODIFIED_KEY, '1');
+    else globalThis.localStorage.removeItem(LOCAL_MODIFIED_KEY);
+  }
+}
+
+export async function saveToLocal(state, chromeApi = globalThis.chrome, { markModified = false } = {}) {
   const localArea = getStorageArea(chromeApi, 'local');
   const normalized = validateAndNormalizeState(state);
   if (localArea) {
-    await callChrome(localArea.set.bind(localArea), { [LOCAL_KEY]: normalized });
+    const payload = { [LOCAL_KEY]: normalized };
+    if (markModified) payload[LOCAL_MODIFIED_KEY] = true;
+    await callChrome(localArea.set.bind(localArea), payload);
   } else if (typeof globalThis.localStorage !== 'undefined') {
     globalThis.localStorage.setItem(LOCAL_KEY, JSON.stringify(normalized));
+    if (markModified) globalThis.localStorage.setItem(LOCAL_MODIFIED_KEY, '1');
   }
   return normalized;
 }
@@ -338,7 +386,7 @@ export async function handleInstallSync(chromeApi = globalThis.chrome) {
   try {
     const synced = await loadFromSync(chromeApi);
     if (synced?.state) {
-      await saveToLocal(synced.state, chromeApi);
+      await saveToLocal(synced.state, chromeApi, { markModified: true });
       const localArea = getStorageArea(chromeApi, 'local');
       if (localArea) {
         await callChrome(localArea.set.bind(localArea), {
@@ -352,48 +400,146 @@ export async function handleInstallSync(chromeApi = globalThis.chrome) {
       }
       return { restored: true, state: synced.state };
     }
-  } catch {
-    // Fall back to seeding local defaults if sync read fails on install
+  } catch (err) {
+    console.warn('Kool Speed Dial install sync read failed:', err);
   }
 
-  const existingLocal = await loadFromLocal(chromeApi);
-  if (!existingLocal) {
-    const defaults = createDefaultState();
-    await saveToLocal(defaults, chromeApi);
-    return { restored: false, state: defaults };
+  // Fallback: restore from Chrome Bookmarks backup (survives uninstall/reinstall & ID changes!)
+  if (isBookmarksAvailable(chromeApi)) {
+    try {
+      const bmBackup = await restoreStateFromBookmarks(chromeApi);
+      if (bmBackup?.state) {
+        const normalizedBm = validateAndNormalizeState(bmBackup.state);
+        await saveToLocal(normalizedBm, chromeApi, { markModified: true });
+        const localArea = getStorageArea(chromeApi, 'local');
+        if (localArea) {
+          await callChrome(localArea.set.bind(localArea), {
+            [INSTALL_NOTICE_KEY]: {
+              type: 'restored',
+              source: 'bookmarks',
+              dialCount: normalizedBm.dials.length,
+              folderCount: normalizedBm.folders.length,
+              updatedAt: normalizedBm.updatedAt
+            }
+          });
+        }
+        return { restored: true, source: 'bookmarks', state: normalizedBm };
+      }
+    } catch (err) {
+      console.warn('Kool Speed Dial bookmark restore failed on install:', err);
+    }
   }
-  return { restored: false, state: existingLocal };
+
+  // Do NOT seed local storage with fresh defaults on install when sync is empty or still hydrating.
+  // Leaving local empty allows delayed Chrome sync hydration to restore automatically without being shadowed.
+  const existingLocal = await loadFromLocal(chromeApi);
+  if (existingLocal) {
+    return { restored: false, state: existingLocal };
+  }
+  return { restored: false, state: null };
 }
 
 export async function loadInitialState(chromeApi = globalThis.chrome) {
   const local = await loadFromLocal(chromeApi);
+  const localModified = await hasUserModifiedLocal(chromeApi);
   let synced = null;
   try {
     synced = await loadFromSync(chromeApi);
-  } catch {
+  } catch (err) {
+    console.warn('Kool Speed Dial sync read failed:', err);
     synced = null;
   }
 
-  if (synced?.state && (!local || synced.state.updatedAt > local.updatedAt)) {
-    const hydrated = await saveToLocal(synced.state, chromeApi);
-    return { state: hydrated, source: 'sync', meta: synced.meta };
+  if (
+    synced?.state &&
+    (!local || !localModified || synced.state.updatedAt > local.updatedAt)
+  ) {
+    const hydrated = await saveToLocal(synced.state, chromeApi, { markModified: true });
+    return { state: hydrated, source: 'sync', meta: synced.meta, isDefault: false };
+  }
+
+  if (local && localModified) {
+    return { state: local, source: 'local', meta: synced?.meta || null, isDefault: false };
+  }
+
+  // If no user-modified local or sync state exists, auto-restore from Chrome Bookmarks backup
+  if (isBookmarksAvailable(chromeApi)) {
+    try {
+      const bmBackup = await restoreStateFromBookmarks(chromeApi);
+      if (bmBackup?.state) {
+        const normalizedBm = validateAndNormalizeState(bmBackup.state);
+        await saveToLocal(normalizedBm, chromeApi, { markModified: true });
+        return { state: normalizedBm, source: 'bookmarks', meta: null, isDefault: false };
+      }
+    } catch (err) {
+      console.warn('Kool Speed Dial bookmark restore failed:', err);
+    }
   }
 
   if (local) {
-    return { state: local, source: 'local', meta: synced?.meta || null };
+    return { state: local, source: 'local', meta: synced?.meta || null, isDefault: !localModified };
   }
 
-  const defaults = await saveToLocal(createDefaultState(), chromeApi);
-  const status = await getChromeSyncStatus(chromeApi);
-  if (status.canSync && !synced) {
+  // Never auto-push untouched defaults to chrome.storage.sync on reinstall — wait for user changes.
+  const defaults = createDefaultState();
+  await saveToLocal(defaults, chromeApi, { markModified: false });
+  return { state: defaults, source: 'default', meta: null, isDefault: true };
+}
+
+export async function saveQuickDial(tabInfo, folderId = '', chromeApi = globalThis.chrome) {
+  const url = normalizeUrl(tabInfo?.url || '');
+  if (!url) {
+    return { saved: false, reason: 'invalid_url' };
+  }
+
+  let state = await loadFromLocal(chromeApi);
+  if (!state) {
     try {
-      const res = await saveToSync(defaults, chromeApi);
-      return { state: defaults, source: 'default', meta: res.meta };
+      const synced = await loadFromSync(chromeApi);
+      if (synced?.state) state = synced.state;
     } catch {
-      // Ignore initial sync push failure
+      // Ignore sync read error and fall back to defaults
     }
   }
-  return { state: defaults, source: 'default', meta: null };
+  if (!state) {
+    state = createDefaultState();
+  }
+
+  const validFolderId =
+    folderId && state.folders.some((f) => f.id === folderId) ? folderId : '';
+  const rawTitle = typeof tabInfo?.title === 'string' ? tabInfo.title.trim() : '';
+  const title = (rawTitle || new URL(url).hostname.replace(/^www\./, '')).slice(0, 80);
+
+  const dial = {
+    id: generateId('d'),
+    title,
+    url,
+    thumbnailUrl: '',
+    folderId: validFolderId,
+    order: state.dials.length
+  };
+  state.dials.push(dial);
+  state.updatedAt = Date.now();
+
+  const savedState = await saveToLocal(state, chromeApi, { markModified: true });
+  try {
+    await saveToSync(savedState, chromeApi);
+  } catch (err) {
+    console.warn('Quick dial sync push failed:', err);
+  }
+  if (isBookmarksAvailable(chromeApi)) {
+    try {
+      await backupStateToBookmarks(savedState, chromeApi);
+    } catch (err) {
+      console.warn('Quick dial bookmark backup failed:', err);
+    }
+  }
+
+  const folderName = validFolderId
+    ? savedState.folders.find((f) => f.id === validFolderId)?.name || 'Folder'
+    : 'All (Unassigned)';
+
+  return { saved: true, dial, folderName, state: savedState };
 }
 
 export function estimateStateBytes(state) {
