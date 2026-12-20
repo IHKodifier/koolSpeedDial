@@ -11,7 +11,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   hoverEffect: 'spotlight',
   searchMode: 'both',
   showReflection: true,
-  backgroundId: 'classic-safari',
+  backgroundId: 'snow-leopard-aurora',
   customBackgroundUrl: '',
   activeFolderId: 'all'
 });

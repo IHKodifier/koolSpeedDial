@@ -1,8 +1,8 @@
 export const SIZE_CONFIG = Object.freeze({
-  large: { cols: 3, rows: 2, perPage: 6, maxAngleY: 24, curveDepth: 105, gap: 24 },
-  medium: { cols: 4, rows: 3, perPage: 12, maxAngleY: 28, curveDepth: 125, gap: 18 },
-  small: { cols: 5, rows: 4, perPage: 20, maxAngleY: 31, curveDepth: 140, gap: 14 },
-  compact: { cols: 6, rows: 4, perPage: 24, maxAngleY: 33, curveDepth: 150, gap: 12 }
+  large: { cols: 3, rows: 2, perPage: 6, maxAngleY: 28, curveDepth: 125, gap: 22 },
+  medium: { cols: 4, rows: 3, perPage: 12, maxAngleY: 32, curveDepth: 155, gap: 18 },
+  small: { cols: 5, rows: 4, perPage: 20, maxAngleY: 35, curveDepth: 175, gap: 14 },
+  compact: { cols: 6, rows: 4, perPage: 24, maxAngleY: 37, curveDepth: 185, gap: 12 }
 });
 
 export function getSizeConfig(sizeKey) {
@@ -17,7 +17,7 @@ function clampInt(val, min, max, fallback) {
 
 export function resolveLayoutOptions(sizeOrSettings) {
   if (typeof sizeOrSettings === 'string' || !sizeOrSettings) {
-    return { ...getSizeConfig(sizeOrSettings), perspective: 880 };
+    return { ...getSizeConfig(sizeOrSettings), perspective: 780 };
   }
   const base = getSizeConfig(sizeOrSettings.dialSize);
   const cols = clampInt(sizeOrSettings.columns, 2, 8, base.cols);
@@ -29,7 +29,7 @@ export function resolveLayoutOptions(sizeOrSettings) {
     curvePct === 0 ? 0 : Math.min(52, Number((base.maxAngleY * Math.pow(factor, 0.85)).toFixed(3)));
   const curveDepth = Number((base.curveDepth * factor).toFixed(3));
   const perspective = Math.round(
-    1400 - Math.min(100, curvePct) * 5.2 - Math.max(0, curvePct - 100) * 2.2
+    1380 - Math.min(100, curvePct) * 6.0 - Math.max(0, curvePct - 100) * 2.2
   );
   return {
     cols,

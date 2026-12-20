@@ -10,6 +10,43 @@ export const BACKGROUND_CATEGORIES = [
 export const BACKGROUNDS = [
   // Classic (100% offline CSS gradients / radial stages)
   {
+    id: 'snow-leopard-aurora',
+    name: 'Snow Leopard Aurora 4K',
+    category: 'Classic',
+    type: 'css',
+    value: [
+      'radial-gradient(1.5px 1.5px at 12% 18%, rgba(255,255,255,0.85) 50%, transparent 100%)',
+      'radial-gradient(1px 1px at 26% 11%, rgba(216,232,255,0.75) 50%, transparent 100%)',
+      'radial-gradient(1.5px 1.5px at 41% 24%, rgba(255,255,255,0.7) 50%, transparent 100%)',
+      'radial-gradient(1px 1px at 63% 14%, rgba(236,242,255,0.85) 50%, transparent 100%)',
+      'radial-gradient(1.5px 1.5px at 78% 22%, rgba(255,255,255,0.75) 50%, transparent 100%)',
+      'radial-gradient(1px 1px at 88% 9%, rgba(224,236,255,0.8) 50%, transparent 100%)',
+      'radial-gradient(1px 1px at 19% 46%, rgba(255,255,255,0.55) 50%, transparent 100%)',
+      'radial-gradient(1.5px 1.5px at 84% 48%, rgba(255,255,255,0.6) 50%, transparent 100%)',
+      'radial-gradient(ellipse 95% 42% at 64% 44%, rgba(255, 64, 180, 0.52) 0%, rgba(168, 85, 247, 0.34) 38%, transparent 72%)',
+      'radial-gradient(ellipse 80% 48% at 28% 36%, rgba(56, 189, 248, 0.42) 0%, rgba(79, 70, 229, 0.36) 44%, transparent 74%)',
+      'radial-gradient(ellipse 75% 40% at 52% 62%, rgba(192, 38, 211, 0.44) 0%, rgba(109, 40, 217, 0.28) 45%, transparent 75%)',
+      'radial-gradient(ellipse 65% 32% at 80% 72%, rgba(37, 99, 235, 0.45) 0%, transparent 70%)',
+      'linear-gradient(142deg, #06081a 0%, #160c38 30%, #2a104e 52%, #131b4a 76%, #050714 100%)'
+    ].join(', '),
+    previewStyle: 'radial-gradient(ellipse at 65% 40%, rgba(255, 64, 180, 0.62) 0%, transparent 62%), radial-gradient(ellipse at 28% 34%, rgba(56, 189, 248, 0.5) 0%, transparent 62%), linear-gradient(142deg, #06081a 0%, #2a104e 52%, #0d1b4a 100%)',
+    fallbackColor: '#0c0824',
+    isDark: true
+  },
+  {
+    id: 'safari-4-classic',
+    name: 'Safari 4.x New Tab',
+    category: 'Classic',
+    type: 'css',
+    value: [
+      'radial-gradient(ellipse 92% 46% at 50% 34%, rgba(112, 118, 128, 0.42) 0%, rgba(44, 48, 56, 0.24) 48%, transparent 74%)',
+      'linear-gradient(to bottom, #1f2228 0%, #181a1f 52%, #0c0d10 68%, #1d2026 68.5%, #111317 82%, #050608 100%)'
+    ].join(', '),
+    previewStyle: 'radial-gradient(ellipse at 50% 32%, #59606b 0%, #1a1d22 58%, #0a0b0d 72%), linear-gradient(to bottom, #1e2126 0%, #1e2126 68%, #08090b 100%)',
+    fallbackColor: '#0e1014',
+    isDark: true
+  },
+  {
     id: 'classic-safari',
     name: 'Safari Classic Stage',
     category: 'Classic',

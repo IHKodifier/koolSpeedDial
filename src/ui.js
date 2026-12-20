@@ -240,6 +240,12 @@ export function renderWall(dials, settings, uiState, handlers) {
   if (stageEl && perspective) {
     stageEl.style.setProperty('--stage-perspective', `${perspective}px`);
   }
+  if (stageEl) {
+    const dialAspect = 5 / 4;
+    const reflectionRows = settings.showReflection ? 0.36 : 0.04;
+    const wallAspect = (cols * dialAspect) / (rows + reflectionRows);
+    stageEl.style.setProperty('--wall-aspect', wallAspect.toFixed(3));
+  }
 
   grid.classList.toggle('is-editing', uiState.isEditing);
   grid.classList.toggle('always-show-labels', Boolean(settings.alwaysShowLabels));
