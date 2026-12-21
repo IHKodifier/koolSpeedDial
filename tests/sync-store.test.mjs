@@ -670,3 +670,22 @@ test('export/import and bookmark backup/restore preserve exact per-folder and gl
     ['B-First', 'B-Second']
   );
 });
+
+
+test('validateAndNormalizeState preserves clickSound and animationsEnabled booleans', () => {
+  const defaults = validateAndNormalizeState({});
+  assert.equal(defaults.settings.clickSound, true);
+  assert.equal(defaults.settings.animationsEnabled, true);
+
+  const disabled = validateAndNormalizeState({
+    settings: { clickSound: false, animationsEnabled: false }
+  });
+  assert.equal(disabled.settings.clickSound, false);
+  assert.equal(disabled.settings.animationsEnabled, false);
+
+  const invalid = validateAndNormalizeState({
+    settings: { clickSound: 'nope', animationsEnabled: 0 }
+  });
+  assert.equal(invalid.settings.clickSound, true);
+  assert.equal(invalid.settings.animationsEnabled, true);
+});

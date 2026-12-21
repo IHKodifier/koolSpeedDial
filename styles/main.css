@@ -362,6 +362,37 @@ body {
   transform: translateZ(10px) scale(1.02);
 }
 
+/* Bell-swing (pendulum) animation on dial click */
+@keyframes dial-bell-swing {
+  0% {
+    transform: translateZ(18px) scale(1.05) rotate(0deg);
+  }
+  18% {
+    transform: translateZ(18px) scale(1.05) rotate(10deg);
+  }
+  36% {
+    transform: translateZ(18px) scale(1.05) rotate(-7deg);
+  }
+  54% {
+    transform: translateZ(18px) scale(1.05) rotate(4.5deg);
+  }
+  72% {
+    transform: translateZ(18px) scale(1.05) rotate(-2.5deg);
+  }
+  88% {
+    transform: translateZ(18px) scale(1.05) rotate(1deg);
+  }
+  100% {
+    transform: translateZ(18px) scale(1.05) rotate(0deg);
+  }
+}
+
+.dial-card.is-swinging {
+  transform-origin: top center;
+  z-index: 25;
+  animation: dial-bell-swing 580ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
 .wall-grid:has(.dial-card:hover) .dial-card:not(:hover) {
   opacity: 0.6;
   filter: brightness(0.27) saturate(0.8);
@@ -2026,6 +2057,14 @@ html[data-hover-effect="veil"] .dial-card:focus-visible .dial-thumb {
 .about-github-arrow {
   font-size: 16px;
   opacity: 0.7;
+}
+
+html[data-animations="off"] *,
+html[data-animations="off"] *::before,
+html[data-animations="off"] *::after {
+  transition-duration: 0.01ms !important;
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
 }
 
 @media (prefers-reduced-motion: reduce) {

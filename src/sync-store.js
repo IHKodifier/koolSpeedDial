@@ -1,4 +1,4 @@
-﻿import {
+import {
   SCHEMA_VERSION,
   DEFAULT_SETTINGS,
   createDefaultState,
@@ -98,6 +98,14 @@ export function validateAndNormalizeState(raw) {
     typeof rawSettings.showReflection === 'boolean'
       ? rawSettings.showReflection
       : DEFAULT_SETTINGS.showReflection;
+  const clickSound =
+    typeof rawSettings.clickSound === 'boolean'
+      ? rawSettings.clickSound
+      : DEFAULT_SETTINGS.clickSound;
+  const animationsEnabled =
+    typeof rawSettings.animationsEnabled === 'boolean'
+      ? rawSettings.animationsEnabled
+      : DEFAULT_SETTINGS.animationsEnabled;
   const backgroundId =
     typeof rawSettings.backgroundId === 'string' && rawSettings.backgroundId.trim()
       ? rawSettings.backgroundId.trim()
@@ -181,6 +189,8 @@ export function validateAndNormalizeState(raw) {
       hoverEffect,
       searchMode,
       showReflection,
+      clickSound,
+      animationsEnabled,
       backgroundId,
       customBackgroundUrl,
       activeFolderId

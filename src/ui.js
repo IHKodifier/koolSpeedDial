@@ -1,6 +1,7 @@
 import { getBackgroundById } from './backgrounds.js';
 import { getBrandGradient, getFaviconUrl, getHostname, getThumbnailCandidates } from './thumbnails.js';
 import { computeColumnTransform, paginateDials } from './wall-layout.js';
+import { playDialClickSound } from './sound.js';
 
 export function showToast(message, type = 'info') {
   const container = document.getElementById('toast-container');
@@ -18,6 +19,7 @@ export function applyThemeAndBackground(settings) {
   const theme = settings.theme === 'retro' ? 'retro' : 'modern';
   document.documentElement.setAttribute('data-theme', theme);
   document.documentElement.setAttribute('data-hover-effect', settings.hoverEffect || 'spotlight');
+  document.documentElement.setAttribute('data-animations', settings.animationsEnabled === false ? 'off' : 'on');
 
   const toggleLabel = document.getElementById('theme-toggle-label');
   if (toggleLabel) {
@@ -438,6 +440,38 @@ export function renderWall(dials, settings, uiState, handlers) {
         card.addEventListener('click', (e) => {
           e.preventDefault();
           handlers.onEditDial(dial.id);
+        });
+      } else {
+        card.addEventListener('click', (e) => {
+          const animOn = settings.animationsEnabled !== false;
+          const soundOn = settings.clickSound !== false;
+          if (!animOn && !soundOn) return;
+
+          if (soundOn) {
+            playDialClickSound();
+          }
+          if (animOn) {
+            card.classList.remove('is-swinging');
+            void card.offsetWidth;
+            card.classList.add('is-swinging');
+            card.addEventListener('animationend', () => {
+              card.classList.remove('is-swinging');
+            }, { once: true });
+          }
+
+          const isPlainLeftClick =
+            e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
+          if (isPlainLeftClick) {
+            e.preventDefault();
+            if (card.dataset.navigating === '1') return;
+            card.dataset.navigating = '1';
+            const delayMs = animOn ? 240 : 110;
+            const targetUrl = dial.url;
+            setTimeout(() => {
+              card.dataset.navigating = '';
+              window.location.assign(targetUrl);
+            }, delayMs);
+          }
         });
       }
 

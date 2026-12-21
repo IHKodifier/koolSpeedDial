@@ -204,6 +204,8 @@ function syncSettingsModalControls() {
   const curveInput = document.getElementById('setting-curve');
   const reflInput = document.getElementById('setting-reflection');
   const labelsInput = document.getElementById('setting-always-labels');
+  const soundInput = document.getElementById('setting-click-sound');
+  const animInput = document.getElementById('setting-animations');
 
   if (rowsInput) rowsInput.value = String(s.rows);
   if (dialWidthInput) dialWidthInput.value = String(s.dialWidth ?? 240);
@@ -211,6 +213,8 @@ function syncSettingsModalControls() {
   if (curveInput) curveInput.value = String(s.curveIntensity);
   if (reflInput) reflInput.checked = Boolean(s.showReflection);
   if (labelsInput) labelsInput.checked = Boolean(s.alwaysShowLabels);
+  if (soundInput) soundInput.checked = s.clickSound !== false;
+  if (animInput) animInput.checked = s.animationsEnabled !== false;
 
   const setText = (id, val) => {
     const el = document.getElementById(id);
@@ -1333,6 +1337,16 @@ function bindEvents() {
   });
   document.getElementById('setting-always-labels')?.addEventListener('change', (e) => {
     appState.settings.alwaysShowLabels = e.target.checked;
+    persistState({ sync: true });
+    renderAll();
+  });
+  document.getElementById('setting-click-sound')?.addEventListener('change', (e) => {
+    appState.settings.clickSound = e.target.checked;
+    persistState({ sync: true });
+    renderAll();
+  });
+  document.getElementById('setting-animations')?.addEventListener('change', (e) => {
+    appState.settings.animationsEnabled = e.target.checked;
     persistState({ sync: true });
     renderAll();
   });

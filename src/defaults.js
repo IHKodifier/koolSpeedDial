@@ -14,6 +14,8 @@ export const DEFAULT_SETTINGS = Object.freeze({
   hoverEffect: 'spotlight',
   searchMode: 'both',
   showReflection: true,
+  clickSound: true,
+  animationsEnabled: true,
   backgroundId: 'snow-leopard-aurora',
   customBackgroundUrl: '',
   activeFolderId: 'all'
