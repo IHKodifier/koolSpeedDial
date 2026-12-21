@@ -446,27 +446,61 @@ export function renderWall(dials, settings, uiState, handlers) {
         handlers.onDialContextMenu(e, dial.id);
       });
 
-      // Drag and drop reordering
+      // Drag and drop reordering with clear visual drop indicators
       card.addEventListener('dragstart', (e) => {
-        card.classList.add('dragging');
         e.dataTransfer.effectAllowed = 'move';
         e.dataTransfer.setData('text/plain', dial.id);
+
+        // Build a 0.5x scaled drag ghost so the tile under the cursor shrinks too
+        if (typeof e.dataTransfer.setDragImage === 'function') {
+          const rect = card.getBoundingClientRect();
+          const ghostW = Math.max(40, Math.round(rect.width * 0.5));
+          const ghostH = Math.max(30, Math.round(rect.height * 0.5));
+          const ghost = card.cloneNode(true);
+          ghost.style.position = 'fixed';
+          ghost.style.top = '-9999px';
+          ghost.style.left = '-9999px';
+          ghost.style.width = `${ghostW}px`;
+          ghost.style.height = `${ghostH}px`;
+          ghost.style.maxWidth = 'none';
+          ghost.style.margin = '0';
+          ghost.style.transform = 'none';
+          ghost.style.opacity = '0.9';
+          ghost.style.pointerEvents = 'none';
+          ghost.style.zIndex = '-1';
+          document.body.appendChild(ghost);
+          e.dataTransfer.setDragImage(ghost, Math.round(ghostW / 2), Math.round(ghostH / 2));
+          setTimeout(() => ghost.remove(), 0);
+        }
+
+        card.classList.add('dragging');
+        grid.classList.add('is-dragging-dial');
       });
       card.addEventListener('dragend', () => {
         card.classList.remove('dragging');
-        grid.querySelectorAll('.drag-over').forEach((el) => el.classList.remove('drag-over'));
+        grid.classList.remove('is-dragging-dial');
+        grid
+          .querySelectorAll('.drag-over, .drag-over-before, .drag-over-after')
+          .forEach((el) => el.classList.remove('drag-over', 'drag-over-before', 'drag-over-after'));
       });
       card.addEventListener('dragover', (e) => {
+        if (card.classList.contains('dragging')) return;
         e.preventDefault();
         e.dataTransfer.dropEffect = 'move';
+        const rect = card.getBoundingClientRect();
+        const isBefore = e.clientY < rect.top + rect.height / 2;
         card.classList.add('drag-over');
+        card.classList.toggle('drag-over-before', isBefore);
+        card.classList.toggle('drag-over-after', !isBefore);
       });
-      card.addEventListener('dragleave', () => {
-        card.classList.remove('drag-over');
+      card.addEventListener('dragleave', (e) => {
+        if (e.relatedTarget && card.contains(e.relatedTarget)) return;
+        card.classList.remove('drag-over', 'drag-over-before', 'drag-over-after');
       });
       card.addEventListener('drop', (e) => {
         e.preventDefault();
-        card.classList.remove('drag-over');
+        card.classList.remove('drag-over', 'drag-over-before', 'drag-over-after');
+        grid.classList.remove('is-dragging-dial');
         const draggedId = e.dataTransfer.getData('text/plain');
         if (draggedId && draggedId !== dial.id) {
           handlers.onReorderDials(draggedId, dial.id);

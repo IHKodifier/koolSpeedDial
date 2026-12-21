@@ -167,16 +167,22 @@ export async function backupStateToBookmarks(state, chromeApi = globalThis.chrom
   }
 
   const metaPayload = {
-    v: 1,
+    v: 2,
     updatedAt: Number.isFinite(state.updatedAt) ? state.updatedAt : Date.now(),
     settings: state.settings || {},
     folders: sortedFolders.map((f, i) => ({ id: f.id, name: f.name, order: i })),
-    thumbs: thumbByUrl
+    thumbs: thumbByUrl,
+    orders: sortedDials
+      .filter((d) => isSafeHttpUrl(d.url))
+      .map((d, i) => ({ k: normalizeUrlKey(d.url), f: d.folderId || '', o: i }))
   };
   let metaUrl = encodeMeta(metaPayload);
   if (metaUrl.length > 60000) {
     // Strip thumbs map if extremely large so settings + folder IDs still save reliably
     metaUrl = encodeMeta({ ...metaPayload, thumbs: {} });
+  }
+  if (metaUrl.length > 60000) {
+    metaUrl = encodeMeta({ ...metaPayload, thumbs: {}, orders: [] });
   }
   await callChrome(bm.create.bind(bm), {
     parentId: rootFolder.id,
@@ -269,6 +275,33 @@ export async function restoreStateFromBookmarks(chromeApi = globalThis.chrome) {
   }
 
   if (folders.length === 0 && dials.length === 0) return null;
+
+  // Restore exact saved sort order (within each folder AND globally across All view)
+  if (Array.isArray(meta?.orders) && meta.orders.length > 0) {
+    const orderByKeyAndFolder = new Map();
+    const orderByKey = new Map();
+    for (const entry of meta.orders) {
+      if (!entry || typeof entry.k !== 'string' || !Number.isFinite(entry.o)) continue;
+      const kf = `${entry.k}::${entry.f || ''}`;
+      if (!orderByKeyAndFolder.has(kf)) orderByKeyAndFolder.set(kf, entry.o);
+      if (!orderByKey.has(entry.k)) orderByKey.set(entry.k, entry.o);
+    }
+    dials.forEach((d, fallbackIdx) => {
+      const k = normalizeUrlKey(d.url);
+      const exact = orderByKeyAndFolder.get(`${k}::${d.folderId || ''}`);
+      if (Number.isFinite(exact)) {
+        d.order = exact;
+      } else if (Number.isFinite(orderByKey.get(k))) {
+        d.order = orderByKey.get(k);
+      } else {
+        d.order = meta.orders.length + fallbackIdx;
+      }
+    });
+    dials.sort((a, b) => a.order - b.order);
+    dials.forEach((d, idx) => {
+      d.order = idx;
+    });
+  }
 
   return {
     state: {

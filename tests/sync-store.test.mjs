@@ -619,3 +619,54 @@ test('manifest.json includes bookmarks permission for uninstall-proof backup', (
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.json'), 'utf8'));
   assert.ok(manifest.permissions.includes('bookmarks'));
 });
+
+
+test('export/import and bookmark backup/restore preserve exact per-folder and global dial sort order', async () => {
+  const bookmarks = createMockBookmarks();
+  const chrome = { ...createMockChrome(), bookmarks };
+
+  const state = createDefaultState();
+  state.folders = [
+    { id: 'f_a', name: 'Alpha', order: 0 },
+    { id: 'f_b', name: 'Beta', order: 1 }
+  ];
+  // Intentionally interleaved custom order across folders
+  state.dials = [
+    { id: 'd1', title: 'B-First', url: 'https://b1.example.com', thumbnailUrl: '', folderId: 'f_b', order: 0 },
+    { id: 'd2', title: 'A-First', url: 'https://a1.example.com', thumbnailUrl: '', folderId: 'f_a', order: 1 },
+    { id: 'd3', title: 'B-Second', url: 'https://b2.example.com', thumbnailUrl: '', folderId: 'f_b', order: 2 },
+    { id: 'd4', title: 'A-Second', url: 'https://a2.example.com', thumbnailUrl: '', folderId: 'f_a', order: 3 }
+  ];
+
+  // 1. JSON export / import
+  const json = exportStateToJson(state);
+  const imported = parseImportedJson(json);
+  assert.deepEqual(
+    imported.dials.map((d) => d.title),
+    ['B-First', 'A-First', 'B-Second', 'A-Second']
+  );
+  assert.deepEqual(
+    imported.dials.filter((d) => d.folderId === 'f_a').map((d) => d.title),
+    ['A-First', 'A-Second']
+  );
+  assert.deepEqual(
+    imported.dials.filter((d) => d.folderId === 'f_b').map((d) => d.title),
+    ['B-First', 'B-Second']
+  );
+
+  // 2. Chrome Bookmarks backup / restore
+  await backupStateToBookmarks(state, chrome);
+  const restored = await restoreStateFromBookmarks(chrome);
+  assert.deepEqual(
+    restored.state.dials.map((d) => d.title),
+    ['B-First', 'A-First', 'B-Second', 'A-Second']
+  );
+  assert.deepEqual(
+    restored.state.dials.filter((d) => d.folderId === 'f_a').map((d) => d.title),
+    ['A-First', 'A-Second']
+  );
+  assert.deepEqual(
+    restored.state.dials.filter((d) => d.folderId === 'f_b').map((d) => d.title),
+    ['B-First', 'B-Second']
+  );
+});
