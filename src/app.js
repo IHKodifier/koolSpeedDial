@@ -51,11 +51,16 @@ let bookmarkBackupTimer = null;
 let localIsUntouchedDefault = false;
 let logoDebounceTimer = null;
 let lastLogoQueryKey = '';
+let isPageTransitioning = false;
+let wheelAccum = 0;
+let wheelLockedUntil = 0;
+let wheelResetTimer = null;
 
 const uiState = {
   isEditing: false,
   searchQuery: '',
   pageIndex: 0,
+  totalPages: 1,
   editingDialId: null,
   activeBgCategory: 'Classic',
   orgFilter: 'all',
@@ -164,8 +169,7 @@ function renderAll() {
 
   const pageInfo = renderWall(filtered, appState.settings, uiState, {
     onSelectPage: (page) => {
-      uiState.pageIndex = page;
-      renderAll();
+      goToPage(page);
     },
     onOpenAddDial: () => openDialModal(null),
     onEditDial: (id) => openDialModal(id),
@@ -175,6 +179,7 @@ function renderAll() {
     onClearSearch: () => clearSearch()
   });
   uiState.pageIndex = pageInfo.page;
+  uiState.totalPages = pageInfo.totalPages;
 
   renderSyncStatus(syncStatus, lastSyncMeta);
   updateQuotaDisplay();
@@ -1213,6 +1218,105 @@ async function handleExplicitRestore() {
   }
 }
 
+function cloneBookHalf(gridEl, reflEl, side) {
+  const half = document.createElement('div');
+  half.className = `book-half book-half-${side}`;
+  const gridClone = gridEl.cloneNode(true);
+  gridClone.removeAttribute('id');
+  gridClone.style.pointerEvents = 'none';
+  half.appendChild(gridClone);
+
+  if (reflEl && !reflEl.classList.contains('hidden')) {
+    const reflClone = reflEl.cloneNode(true);
+    reflClone.removeAttribute('id');
+    reflClone.style.pointerEvents = 'none';
+    half.appendChild(reflClone);
+  }
+  return half;
+}
+
+function goToPage(targetPage) {
+  const maxPage = Math.max(0, (uiState.totalPages || 1) - 1);
+  const clamped = Math.max(0, Math.min(targetPage, maxPage));
+  if (clamped === uiState.pageIndex || isPageTransitioning) return;
+
+  const dir = clamped > uiState.pageIndex ? 'next' : 'prev';
+  const stageEl = document.getElementById('stage');
+  const gridEl = document.getElementById('wall-grid');
+  const reflEl = document.getElementById('wall-reflection');
+  const animate =
+    appState.settings.animationsEnabled !== false &&
+    Boolean(stageEl && gridEl && stageEl.offsetWidth > 0);
+
+  if (!animate) {
+    uiState.pageIndex = clamped;
+    renderAll();
+    return;
+  }
+
+  isPageTransitioning = true;
+
+  // 1. Snapshot outgoing page halves
+  const outLeft = cloneBookHalf(gridEl, reflEl, 'left');
+  const outRight = cloneBookHalf(gridEl, reflEl, 'right');
+
+  // 2. Render incoming page immediately (kept hidden behind book spread during flip)
+  stageEl.classList.add('is-book-turning');
+  uiState.pageIndex = clamped;
+  renderAll();
+
+  // 3. Snapshot incoming page halves
+  const inLeft = cloneBookHalf(gridEl, reflEl, 'left');
+  const inRight = cloneBookHalf(gridEl, reflEl, 'right');
+
+  // 4. Assemble open-book spread with turning leaf hinged at the center spine
+  const overlay = document.createElement('div');
+  overlay.className = 'book-overlay';
+
+  const spread = document.createElement('div');
+  spread.className = 'book-spread';
+
+  const leaf = document.createElement('div');
+  leaf.className = 'book-leaf';
+
+  const frontFace = document.createElement('div');
+  frontFace.className = 'book-leaf-face';
+  const backFace = document.createElement('div');
+  backFace.className = 'book-leaf-face book-leaf-back';
+
+  if (dir === 'next') {
+    // Under-layers: current left + incoming right
+    spread.append(outLeft, inRight);
+    // Turning leaf: current right on front, incoming left on back
+    frontFace.appendChild(outRight);
+    backFace.appendChild(inLeft);
+  } else {
+    // Under-layers: incoming left + current right
+    spread.append(inLeft, outRight);
+    // Turning leaf: current left on front, incoming right on back
+    frontFace.appendChild(outLeft);
+    backFace.appendChild(inRight);
+  }
+
+  leaf.append(frontFace, backFace);
+  spread.appendChild(leaf);
+
+  const spineShadow = document.createElement('div');
+  spineShadow.className = 'book-spine-shadow';
+  overlay.append(spread, spineShadow);
+  stageEl.appendChild(overlay);
+
+  // Force reflow so flip always starts cleanly at 0deg
+  void leaf.offsetWidth;
+  leaf.classList.add(`flip-${dir}`);
+
+  setTimeout(() => {
+    overlay.remove();
+    stageEl.classList.remove('is-book-turning');
+    isPageTransitioning = false;
+  }, 800);
+}
+
 function bindEvents() {
   // Close modals
   document.querySelectorAll('[data-close-modal]').forEach((btn) => {
@@ -1363,15 +1467,49 @@ function bindEvents() {
     openSyncModal();
   });
 
-  // Pagination
+  // Pagination (buttons + wheel / trackpad swipe with 1 flick = 1 page, no wrap-around)
   document.getElementById('page-prev')?.addEventListener('click', () => {
-    uiState.pageIndex = Math.max(0, uiState.pageIndex - 1);
-    renderAll();
+    goToPage(uiState.pageIndex - 1);
   });
   document.getElementById('page-next')?.addEventListener('click', () => {
-    uiState.pageIndex += 1;
-    renderAll();
+    goToPage(uiState.pageIndex + 1);
   });
+
+  window.addEventListener(
+    'wheel',
+    (e) => {
+      if (uiState.totalPages <= 1) return;
+      if (e.ctrlKey || e.metaKey) return;
+      const anyModalOpen = Array.from(document.querySelectorAll('.modal-backdrop')).some(
+        (m) => !m.classList.contains('hidden')
+      );
+      if (anyModalOpen) return;
+
+      const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+      if (delta === 0) return;
+
+      e.preventDefault();
+      const now = Date.now();
+      clearTimeout(wheelResetTimer);
+      wheelResetTimer = setTimeout(() => {
+        wheelAccum = 0;
+      }, 180);
+
+      if (now < wheelLockedUntil || isPageTransitioning) return;
+
+      wheelAccum += delta;
+      if (Math.abs(wheelAccum) < 28) return;
+
+      const direction = wheelAccum > 0 ? 1 : -1;
+      wheelAccum = 0;
+      const target = uiState.pageIndex + direction;
+      if (target < 0 || target >= uiState.totalPages) return;
+
+      wheelLockedUntil = now + 840;
+      goToPage(target);
+    },
+    { passive: false }
+  );
 
   // Search
   const searchPill = document.getElementById('search-pill');
