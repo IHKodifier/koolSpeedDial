@@ -199,13 +199,13 @@ html[data-book-mode] #stage-floor {
 
 .book-backdrop {
   position: absolute;
-  inset: -26px -34px -22px;
+  inset: -52px -42px -48px;
   z-index: 0;
   pointer-events: none;
   display: flex;
   align-items: stretch;
   border-radius: 16px;
-  padding: 12px 14px;
+  padding: 14px 16px;
   transition: box-shadow 240ms ease, background 240ms ease;
 }
 
@@ -422,4 +422,45 @@ html[data-book-mode] .page-dot.active {
 
 html[data-book-mode] .wall-reflection {
   opacity: 0.22;
+}
+
+/* Soft camera rack-focus blur on non-hovered cards in Sepia Book modes only */
+html[data-book-mode] .wall-grid:has(.dial-card:hover) .dial-card:not(:hover) {
+  opacity: 0.78;
+  filter: blur(4px) saturate(0.75);
+}
+
+/* Richer stacked-page edge shadow on whichever side still has more pages */
+.book-backdrop.has-more-left .book-page-stack-left {
+  box-shadow:
+    inset -3px 0 6px rgba(48, 30, 12, 0.42),
+    -4px 0 12px rgba(0, 0, 0, 0.36);
+}
+
+.book-backdrop.has-more-right .book-page-stack-right {
+  box-shadow:
+    inset 3px 0 6px rgba(48, 30, 12, 0.42),
+    4px 0 12px rgba(0, 0, 0, 0.36);
+}
+
+.book-backdrop.has-more-left .book-pages::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 34px;
+  background: linear-gradient(to right, rgba(66, 44, 18, 0.24) 0%, transparent 100%);
+  pointer-events: none;
+}
+
+.book-backdrop.has-more-right .book-pages::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  width: 34px;
+  background: linear-gradient(to left, rgba(66, 44, 18, 0.24) 0%, transparent 100%);
+  pointer-events: none;
 }

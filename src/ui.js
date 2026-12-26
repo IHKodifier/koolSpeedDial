@@ -338,8 +338,14 @@ export function renderWall(dials, settings, uiState, handlers) {
         const curveRatio = Math.max(0, Math.min(2, (Number(settings.curveIntensity) ?? 100) / 100));
         const gutterAlpha = (0.14 + curveRatio * 0.24).toFixed(3);
         const pageCurveShade = (0.04 + curveRatio * 0.08).toFixed(3);
-        const leftThickness = Math.max(3, Math.min(18, 4 + page * 5));
-        const rightThickness = Math.max(3, Math.min(18, 4 + Math.max(0, totalPages - 1 - page) * 5));
+        const hasMoreLeft = page > 0;
+        const hasMoreRight = page < totalPages - 1;
+        const leftThickness = hasMoreLeft ? Math.max(8, Math.min(24, 6 + page * 6)) : 2;
+        const rightThickness = hasMoreRight
+          ? Math.max(8, Math.min(24, 6 + (totalPages - 1 - page) * 6))
+          : 2;
+        bookBg.classList.toggle('has-more-left', hasMoreLeft);
+        bookBg.classList.toggle('has-more-right', hasMoreRight);
         bookBg.style.setProperty('--book-gutter-alpha', gutterAlpha);
         bookBg.style.setProperty('--book-curve-shade', pageCurveShade);
         bookBg.style.setProperty('--book-stack-left', `${leftThickness}px`);
