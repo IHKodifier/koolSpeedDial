@@ -30,12 +30,18 @@ export function applyThemeAndBackground(settings) {
   if (!bgLayer) return;
 
   if (settings.customBackgroundUrl) {
+    document.documentElement.removeAttribute('data-book-mode');
     bgLayer.style.backgroundColor = '#0c0e12';
     bgLayer.style.backgroundImage = `url("${settings.customBackgroundUrl.replace(/"/g, '%22')}")`;
     return;
   }
 
   const bg = getBackgroundById(settings.backgroundId);
+  if (bg.bookMode && !settings.customBackgroundUrl) {
+    document.documentElement.setAttribute('data-book-mode', bg.bookMode);
+  } else {
+    document.documentElement.removeAttribute('data-book-mode');
+  }
   bgLayer.style.backgroundColor = bg.fallbackColor || '#0c0e12';
   if (bg.type === 'image') {
     bgLayer.style.backgroundImage = `url("${bg.url}")`;
@@ -241,9 +247,13 @@ export function renderWall(dials, settings, uiState, handlers) {
   const showQuickAddTile = !uiState.searchQuery && !uiState.isEditing;
   const renderList = showQuickAddTile ? [...dials, { __isAddTile: true }] : dials;
 
+  const isBookMode = document.documentElement.hasAttribute('data-book-mode');
+  const layoutSettings = isBookMode
+    ? { ...settings, rows: Math.min(4, Number(settings.rows) || 3) }
+    : settings;
   const { items, page, totalPages, cols, rows, perspective, gap } = paginateDials(
     renderList,
-    settings,
+    layoutSettings,
     uiState.pageIndex
   );
 
@@ -304,20 +314,56 @@ export function renderWall(dials, settings, uiState, handlers) {
     const columnNodes = [];
     const reflectionCols = [];
 
+    // Sync live 3D open-book backdrop vars with curvature & remaining pages
+    if (stageEl) {
+      let bookBg = stageEl.querySelector('.book-backdrop');
+      const bookMode = document.documentElement.getAttribute('data-book-mode');
+      if (bookMode) {
+        if (!bookBg) {
+          bookBg = document.createElement('div');
+          bookBg.className = 'book-backdrop';
+          bookBg.setAttribute('aria-hidden', 'true');
+          const leftStack = document.createElement('div');
+          leftStack.className = 'book-page-stack book-page-stack-left';
+          const rightStack = document.createElement('div');
+          rightStack.className = 'book-page-stack book-page-stack-right';
+          const pages = document.createElement('div');
+          pages.className = 'book-pages';
+          const gutter = document.createElement('div');
+          gutter.className = 'book-gutter';
+          pages.appendChild(gutter);
+          bookBg.append(leftStack, pages, rightStack);
+          stageEl.prepend(bookBg);
+        }
+        const curveRatio = Math.max(0, Math.min(2, (Number(settings.curveIntensity) ?? 100) / 100));
+        const gutterAlpha = (0.14 + curveRatio * 0.24).toFixed(3);
+        const pageCurveShade = (0.04 + curveRatio * 0.08).toFixed(3);
+        const leftThickness = Math.max(3, Math.min(18, 4 + page * 5));
+        const rightThickness = Math.max(3, Math.min(18, 4 + Math.max(0, totalPages - 1 - page) * 5));
+        bookBg.style.setProperty('--book-gutter-alpha', gutterAlpha);
+        bookBg.style.setProperty('--book-curve-shade', pageCurveShade);
+        bookBg.style.setProperty('--book-stack-left', `${leftThickness}px`);
+        bookBg.style.setProperty('--book-stack-right', `${rightThickness}px`);
+        bookBg.classList.remove('hidden');
+      } else if (bookBg) {
+        bookBg.classList.add('hidden');
+      }
+    }
+
     for (let c = 0; c < cols; c++) {
-      const { rotateY, translateZ } = computeColumnTransform(c, cols, settings);
+      const { rotateY, translateZ, translateX = 0 } = computeColumnTransform(c, cols, settings);
       const colEl = document.createElement('div');
       colEl.className = 'wall-column';
       colEl.style.gap = `${effectiveGap}px`;
       colEl.style.setProperty('--col-z', `${translateZ}px`);
-      colEl.style.transform = `translateZ(${translateZ}px) rotateY(${rotateY}deg)`;
+      colEl.style.transform = `translateX(${translateX}px) translateZ(${translateZ}px) rotateY(${rotateY}deg)`;
       columnNodes.push(colEl);
       grid.appendChild(colEl);
 
       if (showReflection) {
         const refCol = document.createElement('div');
         refCol.className = 'reflection-col';
-        refCol.style.transform = `translateZ(${translateZ}px) rotateY(${rotateY}deg)`;
+        refCol.style.transform = `translateX(${translateX}px) translateZ(${translateZ}px) rotateY(${rotateY}deg)`;
         reflectionCols.push(refCol);
         reflection.appendChild(refCol);
       }

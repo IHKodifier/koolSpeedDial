@@ -364,72 +364,85 @@
 
   <!-- Settings Modal -->
   <div id="settings-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title">
-    <div class="modal-card">
+    <div class="modal-card modal-settings">
       <div class="modal-header">
         <h2 id="settings-modal-title">Wall &amp; Appearance Settings</h2>
         <button type="button" class="modal-close" data-close-modal="settings-modal" aria-label="Close">✕</button>
       </div>
-      <div class="modal-body">
-        <div class="field">
-          <span>Visual Style</span>
-          <div class="segmented-size" id="settings-theme-selector" role="group" aria-label="Visual Style">
-            <button type="button" data-theme="modern">Modern Glass 3D</button>
-            <button type="button" data-theme="retro">Retro Safari Classic</button>
+      <div class="modal-body settings-modal-body">
+        <div class="settings-top-grid">
+          <div class="field">
+            <span>Visual Style</span>
+            <div class="segmented-size segmented-fill" id="settings-theme-selector" role="group" aria-label="Visual Style">
+              <button type="button" data-theme="modern">Modern Glass 3D</button>
+              <button type="button" data-theme="retro">Retro Classic</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <span>Dial Aspect Ratio</span>
+            <div class="segmented-size segmented-fill" id="settings-aspect-selector" role="group" aria-label="Dial Aspect Ratio">
+              <button type="button" data-aspect="4:3">4:3</button>
+              <button type="button" data-aspect="16:9">16:9</button>
+              <button type="button" data-aspect="16:10">16:10</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <span>Quick Grid Presets</span>
+            <div class="segmented-size segmented-fill" id="settings-preset-selector" role="group" aria-label="Grid Presets">
+              <button type="button" data-size="large">3×2</button>
+              <button type="button" data-size="medium">4×3</button>
+              <button type="button" data-size="small">5×4</button>
+              <button type="button" data-size="compact">6×4</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <span>Hover Animation</span>
+            <div class="segmented-size segmented-fill" id="settings-hover-selector" role="group" aria-label="Hover Animation">
+              <button type="button" data-hover="spotlight">Spotlight</button>
+              <button type="button" data-hover="glint">Glint</button>
+              <button type="button" data-hover="veil">Veil</button>
+              <button type="button" data-hover="none">None</button>
+            </div>
           </div>
         </div>
 
-        <div class="field">
-          <span>Quick Grid Presets</span>
-          <div class="segmented-size" id="settings-preset-selector" role="group" aria-label="Grid Presets">
-            <button type="button" data-size="large">Large 3×2</button>
-            <button type="button" data-size="medium">Medium 4×3</button>
-            <button type="button" data-size="small">Small 5×4</button>
-            <button type="button" data-size="compact">Compact 6×4</button>
-          </div>
-        </div>
-
-        <div class="field">
-          <span>Hover Animation</span>
-          <div class="segmented-size" id="settings-hover-selector" role="group" aria-label="Hover Animation">
-            <button type="button" data-hover="spotlight">Spotlight</button>
-            <button type="button" data-hover="glint">Glass Glint</button>
-            <button type="button" data-hover="veil">Color Veil</button>
-            <button type="button" data-hover="none">None</button>
-          </div>
-        </div>
-
-        <div class="field">
-          <span>Dial Aspect Ratio</span>
-          <div class="segmented-size" id="settings-aspect-selector" role="group" aria-label="Dial Aspect Ratio">
-            <button type="button" data-aspect="4:3">4:3</button>
-            <button type="button" data-aspect="16:9">16:9</button>
-            <button type="button" data-aspect="16:10">16:10</button>
-          </div>
-        </div>
-
-        <div class="settings-grid">
+        <div class="settings-sliders-grid">
           <label class="slider-field">
             <div class="slider-header">
               <span>Dial Width (px)</span>
-              <span id="val-dial-width" class="slider-val">240px</span>
+              <span id="val-dial-width" class="slider-badge">240px</span>
             </div>
             <input type="range" id="setting-dial-width" class="range-input" min="100" max="640" step="4" />
           </label>
 
-
-
-          <label class="slider-field">
+          <div class="slider-field">
             <div class="slider-header">
               <span>Rows per Page</span>
-              <span id="val-rows" class="slider-val">3</span>
+              <span id="val-rows" class="slider-badge">3 rows</span>
             </div>
-            <input type="range" id="setting-rows" class="range-input" min="1" max="6" step="1" />
-          </label>
+            <div class="rows-stepper" id="rows-stepper" role="group" aria-label="Rows per Page">
+              <button type="button" class="stepper-edge-btn" id="rows-step-dec" aria-label="Decrease rows">−</button>
+              <div class="stepper-track" id="rows-stepper-track">
+                <div class="stepper-track-fill" id="rows-stepper-fill"></div>
+                <button type="button" class="stepper-dot" data-row="1" aria-label="1 row">1</button>
+                <button type="button" class="stepper-dot" data-row="2" aria-label="2 rows">2</button>
+                <button type="button" class="stepper-dot" data-row="3" aria-label="3 rows">3</button>
+                <button type="button" class="stepper-dot" data-row="4" aria-label="4 rows">4</button>
+                <button type="button" class="stepper-dot" data-row="5" aria-label="5 rows">5</button>
+                <button type="button" class="stepper-dot" data-row="6" aria-label="6 rows">6</button>
+              </div>
+              <button type="button" class="stepper-edge-btn" id="rows-step-inc" aria-label="Increase rows">+</button>
+            </div>
+            <input type="range" id="setting-rows" class="hidden" min="1" max="6" step="1" />
+          </div>
 
           <label class="slider-field">
             <div class="slider-header">
               <span>Overall Wall Scale</span>
-              <span id="val-wall-scale" class="slider-val">92%</span>
+              <span id="val-wall-scale" class="slider-badge">92%</span>
             </div>
             <input type="range" id="setting-wall-scale" class="range-input" min="60" max="100" step="2" />
           </label>
@@ -437,28 +450,35 @@
           <label class="slider-field">
             <div class="slider-header">
               <span>3D Curve Depth</span>
-              <span id="val-curve" class="slider-val">100%</span>
+              <span id="val-curve" class="slider-badge">100%</span>
             </div>
             <input type="range" id="setting-curve" class="range-input" min="0" max="200" step="5" />
           </label>
         </div>
 
-        <div class="settings-toggles">
-          <label class="toggle-switch">
-            <input type="checkbox" id="setting-reflection" />
+        <div class="settings-toggle-strip">
+          <label class="ios-toggle">
             <span>Floor Reflection</span>
+            <input type="checkbox" id="setting-reflection" />
+            <span class="ios-toggle-track" aria-hidden="true"></span>
           </label>
-          <label class="toggle-switch">
+          <span class="toggle-divider" aria-hidden="true"></span>
+          <label class="ios-toggle">
+            <span>Always Show Titles</span>
             <input type="checkbox" id="setting-always-labels" />
-            <span>Always Show Dial Titles</span>
+            <span class="ios-toggle-track" aria-hidden="true"></span>
           </label>
-          <label class="toggle-switch">
-            <input type="checkbox" id="setting-click-sound" />
+          <span class="toggle-divider" aria-hidden="true"></span>
+          <label class="ios-toggle">
             <span>Click Sound</span>
+            <input type="checkbox" id="setting-click-sound" />
+            <span class="ios-toggle-track" aria-hidden="true"></span>
           </label>
-          <label class="toggle-switch">
+          <span class="toggle-divider" aria-hidden="true"></span>
+          <label class="ios-toggle">
+            <span>Animations</span>
             <input type="checkbox" id="setting-animations" />
-            <span>Enable Animations</span>
+            <span class="ios-toggle-track" aria-hidden="true"></span>
           </label>
         </div>
 

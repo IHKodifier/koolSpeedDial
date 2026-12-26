@@ -10,6 +10,28 @@ export const BACKGROUND_CATEGORIES = [
 export const BACKGROUNDS = [
   // Classic (100% offline CSS gradients / radial stages)
   {
+    id: 'sepia-book-classic',
+    name: 'Vintage Sepia Book',
+    category: 'Classic',
+    type: 'css',
+    bookMode: 'classic',
+    value: 'radial-gradient(ellipse 88% 72% at 50% 48%, #342116 0%, #1c120b 60%, #0e0805 100%)',
+    previewStyle: 'linear-gradient(90deg, #e7d8b9 0%, #f4ead5 42%, #cbb894 50%, #f4ead5 58%, #e7d8b9 100%)',
+    fallbackColor: '#1a110b',
+    isDark: true
+  },
+  {
+    id: 'sepia-folio-modern',
+    name: 'Archival Sepia Folio',
+    category: 'Classic',
+    type: 'css',
+    bookMode: 'folio',
+    value: 'radial-gradient(ellipse 88% 72% at 50% 46%, #2c2824 0%, #1b1917 62%, #11100f 100%)',
+    previewStyle: 'linear-gradient(90deg, #dfd1b4 0%, #efe5cf 42%, #c9b998 50%, #efe5cf 58%, #dfd1b4 100%)',
+    fallbackColor: '#1b1917',
+    isDark: true
+  },
+  {
     id: 'snow-leopard-aurora',
     name: 'Snow Leopard Aurora 4K',
     category: 'Classic',

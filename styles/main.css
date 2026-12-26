@@ -2337,3 +2337,248 @@ html[data-animations="off"] *::after {
 .book-leaf.flip-prev {
   animation: ksd-book-flip-prev 780ms cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
 }
+
+
+/* Redesigned Wide Above-the-Fold Settings Modal (matches Stitch concept) */
+.modal-settings {
+  width: min(760px, 100%);
+  overflow: visible;
+}
+
+.settings-modal-body {
+  gap: 16px;
+  padding: 18px 22px 20px;
+}
+
+.settings-top-grid,
+.settings-sliders-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 20px;
+}
+
+.segmented-fill {
+  display: flex;
+  width: 100%;
+  padding: 3px;
+  background: rgba(11, 15, 23, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.segmented-fill button {
+  flex: 1 1 0;
+  text-align: center;
+  padding: 6px 8px;
+  white-space: nowrap;
+}
+
+.segmented-fill button.active {
+  background: #3b82f6;
+  color: #fff;
+  box-shadow: 0 2px 8px rgba(59, 130, 246, 0.4);
+}
+
+.slider-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #93c5fd;
+  background: rgba(59, 130, 246, 0.16);
+  border: 1px solid rgba(96, 165, 250, 0.3);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Discrete Stepped Slider for Rows per Page */
+.rows-stepper {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+}
+
+.stepper-edge-btn {
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(11, 15, 23, 0.85);
+  color: rgba(255, 255, 255, 0.82);
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
+}
+
+.stepper-edge-btn:hover:not(:disabled) {
+  background: rgba(59, 130, 246, 0.28);
+  border-color: rgba(96, 165, 250, 0.65);
+  color: #fff;
+}
+
+.stepper-edge-btn:disabled {
+  opacity: 0.32;
+  cursor: not-allowed;
+}
+
+.stepper-track {
+  position: relative;
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.stepper-track::before {
+  content: "";
+  position: absolute;
+  left: 11px;
+  right: 11px;
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  z-index: 0;
+}
+
+.stepper-track-fill {
+  position: absolute;
+  left: 11px;
+  height: 3px;
+  border-radius: 999px;
+  background: #3b82f6;
+  z-index: 1;
+  transition: width 180ms ease;
+}
+
+.stepper-dot {
+  position: relative;
+  z-index: 2;
+  appearance: none;
+  border: 1.5px solid rgba(255, 255, 255, 0.2);
+  background: #141a24;
+  color: rgba(255, 255, 255, 0.72);
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 10.5px;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: transform 140ms ease, background 140ms ease, border-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+}
+
+.stepper-dot:hover:not(:disabled) {
+  border-color: rgba(96, 165, 250, 0.75);
+  color: #fff;
+}
+
+.stepper-dot.filled {
+  background: #2563eb;
+  border-color: #60a5fa;
+  color: #fff;
+}
+
+.stepper-dot.active {
+  background: #3b82f6;
+  border-color: #dbeafe;
+  color: #fff;
+  transform: scale(1.18);
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.3), 0 4px 12px rgba(0, 0, 0, 0.45);
+}
+
+.stepper-dot:disabled {
+  opacity: 0.28;
+  cursor: not-allowed;
+}
+
+/* Single-Row iOS Toggle Strip */
+.settings-toggle-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: rgba(11, 15, 23, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.toggle-divider {
+  width: 1px;
+  height: 18px;
+  background: rgba(255, 255, 255, 0.12);
+  flex-shrink: 0;
+}
+
+.ios-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.86);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.ios-toggle input {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.ios-toggle-track {
+  position: relative;
+  width: 34px;
+  height: 19px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  transition: background 180ms ease, border-color 180ms ease;
+  flex-shrink: 0;
+}
+
+.ios-toggle-track::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 13px;
+  height: 13px;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ios-toggle input:checked + .ios-toggle-track {
+  background: #3b82f6;
+  border-color: rgba(147, 197, 253, 0.55);
+}
+
+.ios-toggle input:checked + .ios-toggle-track::after {
+  transform: translateX(15px);
+}
+
+@media (max-width: 720px) {
+  .settings-top-grid,
+  .settings-sliders-grid {
+    grid-template-columns: 1fr;
+  }
+  .settings-toggle-strip {
+    flex-wrap: wrap;
+  }
+  .toggle-divider {
+    display: none;
+  }
+}

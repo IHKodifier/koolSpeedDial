@@ -212,7 +212,30 @@ function syncSettingsModalControls() {
   const soundInput = document.getElementById('setting-click-sound');
   const animInput = document.getElementById('setting-animations');
 
-  if (rowsInput) rowsInput.value = String(s.rows);
+  const isBookMode = document.documentElement.hasAttribute('data-book-mode');
+  const maxRows = isBookMode ? 4 : 6;
+  const displayRows = Math.max(1, Math.min(maxRows, s.rows));
+  if (rowsInput) {
+    rowsInput.max = String(maxRows);
+    rowsInput.value = String(displayRows);
+  }
+  const fillEl = document.getElementById('rows-stepper-fill');
+  if (fillEl) {
+    // Track spans 5 segments across 6 dots (0% at 1, 100% at 6)
+    const pct = ((displayRows - 1) / 5) * 100;
+    fillEl.style.width = `calc((100% - 22px) * ${(pct / 100).toFixed(4)})`;
+  }
+  document.querySelectorAll('#rows-stepper .stepper-dot').forEach((dot) => {
+    const val = Number.parseInt(dot.dataset.row, 10);
+    dot.disabled = val > maxRows;
+    dot.classList.toggle('active', val === displayRows);
+    dot.classList.toggle('filled', val < displayRows);
+  });
+  const decBtn = document.getElementById('rows-step-dec');
+  const incBtn = document.getElementById('rows-step-inc');
+  if (decBtn) decBtn.disabled = displayRows <= 1;
+  if (incBtn) incBtn.disabled = displayRows >= maxRows;
+
   if (dialWidthInput) dialWidthInput.value = String(s.dialWidth ?? 240);
   if (scaleInput) scaleInput.value = String(s.wallScale);
   if (curveInput) curveInput.value = String(s.curveIntensity);
@@ -225,7 +248,7 @@ function syncSettingsModalControls() {
     const el = document.getElementById(id);
     if (el) el.textContent = val;
   };
-  setText('val-rows', String(s.rows));
+  setText('val-rows', `${displayRows} ${displayRows === 1 ? 'row' : 'rows'}`);
   setText('val-dial-width', `${s.dialWidth ?? 240}px`);
   setText('val-wall-scale', `${s.wallScale}%`);
   setText('val-curve', `${s.curveIntensity}%`);
@@ -1427,8 +1450,29 @@ function bindEvents() {
       renderAll();
     });
   };
+  const setRowsStep = (val) => {
+    const isBookMode = document.documentElement.hasAttribute('data-book-mode');
+    const maxRows = isBookMode ? 4 : 6;
+    const clamped = Math.max(1, Math.min(maxRows, val));
+    if (clamped === appState.settings.rows) return;
+    appState.settings.rows = clamped;
+    uiState.pageIndex = 0;
+    persistState({ sync: true });
+    renderAll();
+  };
   bindRangeSetting('setting-rows', 'rows', () => {
     uiState.pageIndex = 0;
+  });
+  document.querySelectorAll('#rows-stepper .stepper-dot').forEach((dot) => {
+    dot.addEventListener('click', () => {
+      setRowsStep(Number.parseInt(dot.dataset.row, 10));
+    });
+  });
+  document.getElementById('rows-step-dec')?.addEventListener('click', () => {
+    setRowsStep((Number(appState.settings.rows) || 3) - 1);
+  });
+  document.getElementById('rows-step-inc')?.addEventListener('click', () => {
+    setRowsStep((Number(appState.settings.rows) || 3) + 1);
   });
   bindRangeSetting('setting-dial-width', 'dialWidth');
   bindRangeSetting('setting-wall-scale', 'wallScale');

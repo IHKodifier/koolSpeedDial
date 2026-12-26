@@ -28,8 +28,9 @@ export function resolveLayoutOptions(sizeOrSettings) {
   const maxAngleY =
     curvePct === 0 ? 0 : Math.min(52, Number((base.maxAngleY * Math.pow(factor, 0.85)).toFixed(3)));
   const curveDepth = Number((base.curveDepth * factor).toFixed(3));
+  // Softer perspective floor prevents extreme foreshortening & uneven center gaps at high curvature
   const perspective = Math.round(
-    1380 - Math.min(100, curvePct) * 6.0 - Math.max(0, curvePct - 100) * 2.2
+    Math.max(920, 1440 - Math.min(100, curvePct) * 3.8 - Math.max(0, curvePct - 100) * 1.4)
   );
   return {
     cols,
@@ -48,8 +49,11 @@ export function computeColumnTransform(colIndex, totalCols, sizeOrSettings = 'me
   // Left columns rotate +Y (left edge closer to camera), right columns rotate -Y (right edge closer)
   // Center columns recede along -Z to form a concave Safari-style cylindrical wall.
   const rotateY = Number((-t * cfg.maxAngleY).toFixed(3)) || 0;
-  const translateZ = Number((-cfg.curveDepth * (1 - t * t)).toFixed(3)) || 0;
-  return { rotateY, translateZ, t };
+  const arc = Math.pow(Math.max(0, 1 - t * t), 0.85);
+  const translateZ = Number((-cfg.curveDepth * arc).toFixed(3)) || 0;
+  // Optical gap compensation: gently push recessed inner columns outward to keep projected gaps balanced
+  const translateX = Number((t * (1 - Math.abs(t)) * cfg.curveDepth * 0.24).toFixed(2)) || 0;
+  return { rotateY, translateZ, translateX, t };
 }
 
 export function paginateDials(dials, sizeOrSettings = 'medium', pageIndex = 0) {
